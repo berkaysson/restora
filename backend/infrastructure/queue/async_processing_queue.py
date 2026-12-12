@@ -122,24 +122,30 @@ class AsyncProcessingQueue(ITaskQueue):
                 # Sayfa işlemeyi Application katmanına devret
                 task = asyncio.create_task(self.page_processor(job_id, page_number, file_path))
                 
+                # İptal edilebilmesi için çalışan task'ı aktif task listesine ekle
                 if job_id not in self._running_tasks:
                     self._running_tasks[job_id] = set()
                 self._running_tasks[job_id].add(task)
 
                 try:
+                    # Görevin tamamlanmasını bekle
                     await task
                 except asyncio.CancelledError:
+                    # Worker tamamen durduruluyorsa hatayı yukarı fırlat
                     if not self.processing:
                         raise
+                    # Sadece bu iş iptal edildiyse durumu logla
                     await log_manager.log(
                         f"Queue: Worker {worker_id} - Processing page {page_number} for job {job_id} was cancelled.",
                         "backend",
                     )
                 finally:
+                    # Görev bittiğinde veya iptal edildiğinde listeden temizle
                     if job_id in self._running_tasks and task in self._running_tasks[job_id]:
                         self._running_tasks[job_id].remove(task)
                         if not self._running_tasks[job_id]:
                             del self._running_tasks[job_id]
+                    # Kuyruk elemanını işlendi (done) olarak işaretle
                     self.queue.task_done()
 
             except asyncio.TimeoutError:
