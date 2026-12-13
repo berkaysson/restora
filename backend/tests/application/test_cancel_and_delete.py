@@ -9,6 +9,7 @@ from application.use_cases.get_document import GetDocumentUseCase
 from application.use_cases.list_documents import ListDocumentsUseCase
 from domain.entities.document import Document
 from domain.exceptions.business_exceptions import DocumentNotFoundException
+from tests.fakes import FakeLogger
 
 
 def _seed(repository, storage, job_id: str = "job-1") -> Document:
@@ -23,7 +24,7 @@ class TestCancel:
         self, repository, storage, task_queue, notifications
     ):
         document = _seed(repository, storage)
-        use_case = CancelDocumentUseCase(repository, storage, task_queue, notifications)
+        use_case = CancelDocumentUseCase(repository, storage, task_queue, notifications, logger=FakeLogger())
 
         asyncio.run(use_case.execute(document.id))
 
@@ -33,7 +34,7 @@ class TestCancel:
         assert notifications.events() == ["job_cancelled"]
 
     def test_unknown_document_raises(self, repository, storage, task_queue):
-        use_case = CancelDocumentUseCase(repository, storage, task_queue)
+        use_case = CancelDocumentUseCase(repository, storage, task_queue, logger=FakeLogger())
         with pytest.raises(DocumentNotFoundException):
             asyncio.run(use_case.execute("yok"))
         assert task_queue.cancelled == []
@@ -42,7 +43,7 @@ class TestCancel:
 class TestDelete:
     def test_deletes_files_and_record(self, repository, storage, task_queue):
         document = _seed(repository, storage)
-        use_case = DeleteDocumentUseCase(repository, storage, task_queue)
+        use_case = DeleteDocumentUseCase(repository, storage, task_queue, logger=FakeLogger())
 
         assert asyncio.run(use_case.execute(document.id)) is True
         assert task_queue.cancelled == [document.id]
@@ -56,7 +57,7 @@ class TestDelete:
             raise OSError("dosya kilitli")
 
         storage.delete_job_directory = boom
-        use_case = DeleteDocumentUseCase(repository, storage)
+        use_case = DeleteDocumentUseCase(repository, storage, logger=FakeLogger())
 
         assert asyncio.run(use_case.execute(document.id)) is False
         assert repository.get_by_id(document.id) is not None

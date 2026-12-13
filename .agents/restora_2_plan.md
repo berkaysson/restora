@@ -31,9 +31,9 @@ Bu yüzden sıra şöyle: **ölç → Python'da düzelt → worker'ı ayır → 
 ### Geçişi engelleyenler (Aşama 1'de düzeltilmeli)
 | # | Sorun | Yer | Etkisi |
 |---|---|---|---|
-| E1 | Application katmanı `LocalFileStorage` import ediyor ve `isinstance` kontrolü yapıyor | `application/use_cases/process_page.py:7` | Bağımlılık kuralı ihlali; temiz crate ayrımını engeller |
-| E2 | Use case PDF'i kendisi resme çeviriyor (`from engine import preprocessor`) | `process_page.py` | Rasterize işi bir arayüzün arkasında değil |
-| E3 | Use case `log_manager`'ı global olarak kullanıyor, `ILogger` enjekte edilmiyor | `process_page.py` | Test edilemez, taşınamaz |
+| E1 | Application katmanı `LocalFileStorage` import ediyor ve `isinstance` kontrolü yapıyor | `application/use_cases/process_page.py:7` | ✅ Düzeltildi (6. adım): `IFileStorage.get_page_image_path`; `application/` yalnızca `domain`'e bağımlı |
+| E2 | Use case PDF'i kendisi resme çeviriyor (`from engine import preprocessor`) | `process_page.py` | ✅ Düzeltildi (6. adım): `IPageRasterizer` / `PdfiumRasterizer` |
+| E3 | Use case `log_manager`'ı global olarak kullanıyor, `ILogger` enjekte edilmiyor | `process_page.py` | ✅ Düzeltildi (6. adım): `ILogger` use case'lere enjekte ediliyor |
 | E4 | Surya modelleri import edilince yükleniyor | `engine/models.py:88` | FastAPI ile torch aynı process'te; worker ayrımının ana nedeni |
 | E5 | Kuyruk tek GPU'da aynı anda 2 sayfa işliyor, batch yok | `async_processing_queue.py:19`, `engine/ocr.py` (`[pil_img]`) | GPU yetersiz besleniyor, VRAM çakışması |
 | E6 | Sayfa başına `get_by_id` 3 kez çağrılıyor, her çağrı tüm sayfaları yüklüyor | `process_page.py` | Sayfa sayısıyla büyüyen DB yükü |
@@ -111,13 +111,13 @@ Tamamlananlar:
 - [x] **E16** PDFium kilidi (`fca4be3`). Sayfa düşmeleri bitti; OCR'sız benchmark'ta rasterize seri olduğu için %30 maliyet (gerçek OCR'da önemsiz).
 - [x] **4a. E14 (kısmi)** tek, uzun ömürlü, kilitli SQLite bağlantısı (`27ada59`). DB sıcak yol 6.9 s → 0.3 s.
 - [x] **5. E13** `cancel_job` alınan her öğe için `task_done` çağırıyor; bitmemiş iş sayacı tutarlı. Son `xfail` testi normal teste döndü (1129 test geçiyor).
+- [x] **6. E1–E3** `IPageRasterizer` + `PdfiumRasterizer` (`PDFIUM_LOCK` taşındı), `IFileStorage.get_page_image_path`, `isinstance` kalktı, `ILogger` use case'lere enjekte ediliyor; `application/` yalnızca `domain`'e bağımlı (katman testi). Hız farkı yok (A/B).
 
 Plandan çıkarılanlar (gerekçeli):
 - ~~**4b.** Repository arayüzünü async yapmak~~ — 4a'dan sonra 200 sayfada toplam DB süresi 0.3 s (sayfa başına ~1.5 ms); event loop blokajı pratikte kalmadı. Async repository Aşama 4'te SQLx ile doğal olarak gelecek.
 - ~~PDFium kilidini daraltmak (PNG yazmayı kilit dışına almak)~~ — maliyet yalnızca OCR'sız benchmark'ta görünüyor; gerçek kullanımda OCR sayfa başına saniyeler sürüyor ve zaten `_ocr_lock` ile seri.
 
 Kalanlar (sırayla):
-- [ ] **6. E1–E3:** `IPageRasterizer` arayüzü (domain) + `PdfiumRasterizer` (infrastructure, `PDFIUM_LOCK` buraya taşınır); `IFileStorage`'a `get_page_image_path`; `isinstance` kontrolü kalkar; `ILogger` use case'lere enjekte edilir. Davranış değişmemeli.
 - [ ] **7. E8:** Açılışta `PENDING`/`PROCESSING` sayfalar yeniden kuyruğa alınır.
 - [ ] **8. E9:** Surya satır confidence'larının ortalaması sayfa confidence'ı olur (sabit 0.95 yerine).
 - [ ] **9. E15:** Gruplanmış bloklar için **kullanıcı kararı**: ya kaydedilip `SectionView` bağlanır ya da ikisi de silinir.
@@ -202,7 +202,7 @@ Sunum katmanı geçişi:
 
 ## 5. Hemen sonraki adım
 
-1. Aşama 1'in **6. adımı (E1–E3)**: `IPageRasterizer` arayüzü, `isinstance` kontrolünün kalkması, `ILogger` enjeksiyonu.
+1. Aşama 1'in **7. adımı (E8)**: açılışta `PENDING`/`PROCESSING` sayfaların yeniden kuyruğa alınması.
 2. Paralelde: GPU'lu makinede Surya baseline'ı (`benchmarks/BASELINE.md` §2). 10. adım (E5) bunu bekliyor.
 
 Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok).

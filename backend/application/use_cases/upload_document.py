@@ -2,7 +2,7 @@ import uuid
 import os
 from domain.entities.document import Document
 from domain.entities.page import Page
-from domain.interfaces import IDocumentRepository, IFileStorage, ITaskQueue
+from domain.interfaces import IDocumentRepository, IFileStorage, IPageRasterizer, ITaskQueue
 from application.dto.document_dto import DocumentDTO
 
 class UploadDocumentUseCase:
@@ -12,11 +12,14 @@ class UploadDocumentUseCase:
         self,
         repository: IDocumentRepository,
         storage: IFileStorage,
-        task_queue: ITaskQueue
+        task_queue: ITaskQueue,
+        *,
+        rasterizer: IPageRasterizer,
     ):
         self.repository = repository
         self.storage = storage
         self.task_queue = task_queue
+        self.rasterizer = rasterizer
 
     async def execute(self, filename: str, content: bytes) -> DocumentDTO:
         # 1. Dosya tipi kontrolü
@@ -60,9 +63,7 @@ class UploadDocumentUseCase:
         ext = os.path.splitext(file_path)[1].lower()
         if ext == ".pdf":
             try:
-                # PDFium kilidi worker thread'lerindeki rasterize ile çakışmayı önler.
-                from engine.preprocessor import count_pdf_pages
-                return count_pdf_pages(file_path)
+                return self.rasterizer.count_pages(file_path)
             except Exception:
                 return 1
         return 1  # Resim dosyaları tek sayfadır

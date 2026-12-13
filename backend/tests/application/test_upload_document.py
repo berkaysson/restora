@@ -5,10 +5,14 @@ import pytest
 
 from application.use_cases.upload_document import UploadDocumentUseCase
 from domain.value_objects.document_status import DocumentStatus
+from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
+from tests.fakes import FakeLogger
 
 
 def _use_case(repository, storage, task_queue) -> UploadDocumentUseCase:
-    return UploadDocumentUseCase(repository, storage, task_queue)
+    return UploadDocumentUseCase(
+        repository, storage, task_queue, rasterizer=PdfiumRasterizer(FakeLogger())
+    )
 
 
 def test_rejects_unsupported_extension(repository, storage, task_queue):

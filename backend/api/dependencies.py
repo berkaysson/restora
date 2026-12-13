@@ -7,6 +7,7 @@ from infrastructure.notifications.websocket_notification_service import (
 )
 from infrastructure.ocr.surya_ocr_engine import SuryaOCREngine
 from infrastructure.logging.websocket_logger import WebSocketLogger
+from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
 from application.use_cases.upload_document import UploadDocumentUseCase
 from application.use_cases.process_page import ProcessPageUseCase
 from application.use_cases.reprocess_document import ReprocessDocumentUseCase
@@ -23,6 +24,7 @@ _task_queue_instance = None
 _notification_service_instance = None
 _ocr_engine_instance = None
 _logger_instance = None
+_rasterizer_instance = None
 
 
 def get_repository() -> SqliteDocumentRepository:
@@ -53,6 +55,20 @@ def get_ocr_engine() -> SuryaOCREngine:
     return _ocr_engine_instance
 
 
+def get_logger() -> WebSocketLogger:
+    global _logger_instance
+    if _logger_instance is None:
+        _logger_instance = WebSocketLogger()
+    return _logger_instance
+
+
+def get_rasterizer() -> PdfiumRasterizer:
+    global _rasterizer_instance
+    if _rasterizer_instance is None:
+        _rasterizer_instance = PdfiumRasterizer(logger=get_logger())
+    return _rasterizer_instance
+
+
 def get_task_queue() -> AsyncProcessingQueue:
     global _task_queue_instance
     if _task_queue_instance is None:
@@ -64,6 +80,8 @@ def get_task_queue() -> AsyncProcessingQueue:
                 storage=get_storage(),
                 ocr_engine=get_ocr_engine(),
                 notification_service=get_notification_service(),
+                rasterizer=get_rasterizer(),
+                logger=get_logger(),
             )
             await use_case.execute(job_id, page_number, file_path)
 
@@ -78,8 +96,9 @@ def get_upload_use_case(
     repository: SqliteDocumentRepository = Depends(get_repository),
     storage: LocalFileStorage = Depends(get_storage),
     task_queue: AsyncProcessingQueue = Depends(get_task_queue),
+    rasterizer: PdfiumRasterizer = Depends(get_rasterizer),
 ) -> UploadDocumentUseCase:
-    return UploadDocumentUseCase(repository, storage, task_queue)
+    return UploadDocumentUseCase(repository, storage, task_queue, rasterizer=rasterizer)
 
 
 def get_process_page_use_case(
@@ -89,16 +108,22 @@ def get_process_page_use_case(
     notification_service: WebSocketNotificationService = Depends(
         get_notification_service
     ),
+    rasterizer: PdfiumRasterizer = Depends(get_rasterizer),
+    logger: WebSocketLogger = Depends(get_logger),
 ) -> ProcessPageUseCase:
-    return ProcessPageUseCase(repository, storage, ocr_engine, notification_service)
+    return ProcessPageUseCase(
+        repository, storage, ocr_engine, notification_service,
+        rasterizer=rasterizer, logger=logger,
+    )
 
 
 def get_reprocess_document_use_case(
     repository: SqliteDocumentRepository = Depends(get_repository),
     storage: LocalFileStorage = Depends(get_storage),
     task_queue: AsyncProcessingQueue = Depends(get_task_queue),
+    logger: WebSocketLogger = Depends(get_logger),
 ) -> ReprocessDocumentUseCase:
-    return ReprocessDocumentUseCase(repository, storage, task_queue)
+    return ReprocessDocumentUseCase(repository, storage, task_queue, logger=logger)
 
 
 def get_list_documents_use_case(
@@ -117,8 +142,9 @@ def get_delete_document_use_case(
     repository: SqliteDocumentRepository = Depends(get_repository),
     storage: LocalFileStorage = Depends(get_storage),
     task_queue: AsyncProcessingQueue = Depends(get_task_queue),
+    logger: WebSocketLogger = Depends(get_logger),
 ) -> DeleteDocumentUseCase:
-    return DeleteDocumentUseCase(repository, storage, task_queue)
+    return DeleteDocumentUseCase(repository, storage, task_queue, logger=logger)
 
 
 def get_cancel_document_use_case(
@@ -128,15 +154,11 @@ def get_cancel_document_use_case(
     notification_service: WebSocketNotificationService = Depends(
         get_notification_service
     ),
+    logger: WebSocketLogger = Depends(get_logger),
 ) -> CancelDocumentUseCase:
-    return CancelDocumentUseCase(repository, storage, task_queue, notification_service)
-
-
-def get_logger() -> WebSocketLogger:
-    global _logger_instance
-    if _logger_instance is None:
-        _logger_instance = WebSocketLogger()
-    return _logger_instance
+    return CancelDocumentUseCase(
+        repository, storage, task_queue, notification_service, logger=logger
+    )
 
 
 def get_ingest_external_log_use_case(

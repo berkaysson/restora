@@ -12,6 +12,7 @@ from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.interfaces import (
     IDocumentRepository,
+    ILogger,
     INotificationService,
     IOCREngine,
     ITaskQueue,
@@ -116,6 +117,14 @@ class FakeNotificationService(INotificationService):
 
     def events(self) -> List[str]:
         return [data["event"] for _, data in self.messages]
+
+
+class FakeLogger(ILogger):
+    def __init__(self) -> None:
+        self.messages: List[Tuple[str, str]] = []
+
+    async def log(self, message: str, source: str = "backend") -> None:
+        self.messages.append((source, message))
 
 
 class FakeOCREngine(IOCREngine):

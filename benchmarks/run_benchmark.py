@@ -7,7 +7,7 @@ Veritabanı ve dosyalar geçici bir klasörde tutulur; gerçek `restora.db` ve
 `uploads/` klasörüne dokunulmaz.
 
 Ölçülen aşamalar (sayfa başına):
-    rasterize        PDF sayfasını PNG'ye çevirme (engine.preprocessor.extract_pdf_page)
+    rasterize        PDF sayfasını PNG'ye çevirme (PdfiumRasterizer.rasterize_page)
     ocr_total        SuryaOCREngine.process_page (aşağıdakilerin toplamı + kalan iş)
       det_rec        Surya detection + recognition (rec_predictor çağrısı)
       layout         Surya layout analizi (layout_predictor çağrısı)
@@ -227,12 +227,15 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
     from application.use_cases.upload_document import UploadDocumentUseCase
     from domain.interfaces import IOCREngine
     from domain.value_objects.ocr_result import LayoutData, OCRResult
-    from engine import preprocessor
     from infrastructure.database.sqlite_document_repository import SqliteDocumentRepository
+    from infrastructure.logging.websocket_logger import WebSocketLogger
+    from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
     from infrastructure.queue.async_processing_queue import AsyncProcessingQueue
     from infrastructure.storage.local_file_storage import LocalFileStorage
 
-    preprocessor.extract_pdf_page = stats.wrap_async("rasterize", preprocessor.extract_pdf_page)
+    logger = WebSocketLogger()
+    rasterizer = PdfiumRasterizer(logger)
+    rasterizer.rasterize_page = stats.wrap_async("rasterize", rasterizer.rasterize_page)
 
     repository = SqliteDocumentRepository()
     for method in (
@@ -271,7 +274,9 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
     ocr_engine.process_page = stats.wrap_async("ocr_total", ocr_engine.process_page)
 
     async def process(job_id: str, page_number: int, file_path: str) -> None:
-        use_case = ProcessPageUseCase(repository, storage, ocr_engine)
+        use_case = ProcessPageUseCase(
+            repository, storage, ocr_engine, rasterizer=rasterizer, logger=logger
+        )
         await use_case.execute(job_id, page_number, file_path)
 
     queue = AsyncProcessingQueue(
@@ -282,7 +287,9 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
 
     content = _limit_pages(args.input, args.pages)
     start = time.perf_counter()
-    dto = await UploadDocumentUseCase(repository, storage, queue).execute(args.input.name, content)
+    dto = await UploadDocumentUseCase(
+        repository, storage, queue, rasterizer=rasterizer
+    ).execute(args.input.name, content)
     await queue.queue.join()
     wall = time.perf_counter() - start
     await queue.stop()
