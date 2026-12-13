@@ -112,6 +112,51 @@ def test_list_all_returns_documents_without_pages(repo):
     assert all(d.pages == [] for d in documents)
 
 
+def test_get_summary_has_no_pages(repo):
+    repo.save(_document())
+    repo.update_document_progress("job-1", 1, DocumentStatus.PROCESSING)
+
+    summary = repo.get_summary("job-1")
+
+    assert summary.pages == []
+    assert summary.total_pages == 2
+    assert summary.processed_pages == 1
+    assert summary.status == DocumentStatus.PROCESSING
+    assert summary.file_path == "/x/kitap.pdf"
+
+
+def test_get_summary_missing_returns_none(repo):
+    assert repo.get_summary("yok") is None
+
+
+def test_get_page(repo):
+    repo.save(_document())
+    repo.save_page(_completed_page())
+
+    page = repo.get_page("job-1", 1)
+
+    assert page.status == DocumentStatus.COMPLETED
+    assert page.ocr_result.text == "Çığır açan şövalye"
+    assert repo.get_page("job-1", 2).status == DocumentStatus.PENDING
+    assert repo.get_page("job-1", 3) is None
+    assert repo.get_page("yok", 1) is None
+
+
+def test_count_completed_pages(repo):
+    repo.save(_document("a", pages=3))
+    repo.save(_document("b", pages=2))
+    repo.save_page(_completed_page("a", 1))
+    repo.save_page(_completed_page("a", 3))
+    repo.save_page(_completed_page("b", 1))
+    failed = Page(document_id="a", page_number=2)
+    failed.mark_as_failed("hata")
+    repo.save_page(failed)
+
+    assert repo.count_completed_pages("a") == 2
+    assert repo.count_completed_pages("b") == 1
+    assert repo.count_completed_pages("yok") == 0
+
+
 def test_delete_removes_document(repo):
     repo.save(_document())
     repo.delete("job-1")
