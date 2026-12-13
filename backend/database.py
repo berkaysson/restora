@@ -83,7 +83,7 @@ def init_db() -> None:
     conn.close()
 
 
-def get_db_connection() -> sqlite3.Connection:
+def get_db_connection(check_same_thread: bool = True) -> sqlite3.Connection:
     """Create and return a new database connection.
 
     Returns a connection with row_factory set to sqlite3.Row,
@@ -98,7 +98,7 @@ def get_db_connection() -> sqlite3.Connection:
         >>> for row in cursor:
         ...     print(row["filename"])
     """
-    conn = sqlite3.connect(DB_NAME)
+    conn = sqlite3.connect(DB_NAME, check_same_thread=check_same_thread)
     conn.row_factory = sqlite3.Row
     # SQLite yabancı anahtarları bağlantı başına ve varsayılan olarak kapalı tutar;
     # açılmazsa processed_pages üzerindeki ON DELETE CASCADE çalışmaz.

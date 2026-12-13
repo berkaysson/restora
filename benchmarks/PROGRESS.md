@@ -8,8 +8,11 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
 |---|---|---|---:|---:|---|
 | 1. E12 foreign keys | `5673381` | — | — | — | Doğruluk düzeltmesi; performans ölçülmedi |
 | 2. E7 WAL + synchronous=NORMAL | `64b1438` | 200 sayfa, 2 worker, A/B ×3 | 39.41 s | 39.32 s | **Ölçülebilir fark yok** |
-| 3. E6 hedefli sorgular | (bu commit) | 200 sayfa, 2 worker, A/B ×3 | 37.49 s (320 sayfa/dk) | 26.31 s (456 sayfa/dk) | **%30 daha hızlı**; DB toplamı 20.1 s → 7.2 s |
+| 3. E6 hedefli sorgular | `a97a6f0` | 200 sayfa, 2 worker, A/B ×3 | 37.49 s (320 sayfa/dk) | 26.31 s (456 sayfa/dk) | **%30 daha hızlı**; DB toplamı 20.1 s → 7.2 s |
 | | | 20 sayfa, 2 worker, A/B ×3 | 2.76 s | 2.71 s | Fark yok (beklenen: küçük belgede tam okuma zaten ucuzdu) |
+| E16 PDFium kilidi (düzeltme) | `fca4be3` | 200 sayfa, 2 worker, A/B ×3 | 25.93 s | 33.57 s | **%30 daha yavaş**, ama yarış durumu kapandı (aşağıya bkz.) |
+| 4a. Kalıcı DB bağlantısı | (bu commit) | 200 sayfa, 2 worker, A/B ×3 | 33.46 s | 32.24 s | DB sıcak yol 6.88 s → 0.32 s (**-%95**); toplam -%4 |
+| | | 20 sayfa, 2 worker, A/B ×3 | 3.38 s | 3.26 s | DB 0.71 s → 0.05 s |
 
 ## Notlar
 
@@ -31,3 +34,19 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
   bir SQLite bağlantısı açıp pragma ayarlıyor ve kapatıyor (~2–3 ms). Bu, 4. adımın (E14)
   konusu: tek, uzun ömürlü bir DB bağlantısı/thread'i.
 - OCR'sız modda duvar saatinin çoğu artık rasterize'da (sayfa başı ~155–210 ms).
+
+### E16 (PDFium kilidi)
+- 4a ölçülürken bulundu: PDFium thread-safe değil. İki worker aynı anda rasterize edince
+  "Data format error" ile bozuluyor ve süreçteki sonraki tüm yüklemeler de başarısız oluyor.
+  Üretimdeki rasterize fonksiyonuyla, DB olmadan yeniden üretildi: kilitsiz 3 denemede
+  19 / 31 / 161 sayfa hata; kilitli 0 / 0.
+- Eskiden yavaş DB çağrıları worker'ları istemeden birbirinden ayırdığı için nadiren
+  tetikleniyordu; DB hızlandıkça (4a) neredeyse her çalıştırmada tetiklendi.
+- Kilit tüm rasterize'ı (render + PNG yazma) seri hale getirdiği için OCR'sız modda %30 maliyet var.
+  Ölçüm: kilit içindeki ~165 ms'nin yalnızca ~29 ms'si PDFium (aç + render + kopya), ~136 ms'si
+  PNG yazma. PNG yazmayı kilit dışına almak bu maliyeti büyük ölçüde geri almalı.
+
+### 4a (kalıcı bağlantı)
+- Her çağrıda bağlantı açma/kapama yükü kalktı; DB sıcak yol maliyeti neredeyse sıfır.
+- Toplam süredeki kazanç küçük (%4), çünkü OCR'sız modda darboğaz artık seri rasterize
+  (200 × ~160 ms ≈ 32 s).

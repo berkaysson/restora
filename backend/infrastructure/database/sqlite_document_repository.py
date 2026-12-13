@@ -1,19 +1,43 @@
 import json
 import sqlite3
-from typing import List, Optional
+import threading
+from contextlib import contextmanager
+from typing import Iterator, List, Optional
 from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.interfaces import IDocumentRepository
 from domain.value_objects.document_status import DocumentStatus
 from infrastructure.database.mappers import DatabaseMapper
-from database import DB_NAME, get_db_connection
+import database
 
 class SqliteDocumentRepository(IDocumentRepository):
-    """SQLite kullanarak IDocumentRepository arayüzünü uygular."""
+    """SQLite kullanarak IDocumentRepository arayüzünü uygular.
+
+    Tek, uzun ömürlü bir bağlantı kullanır: her çağrıda bağlantı açıp kapatmanın
+    (~2–3 ms) sabit yükü ortadan kalkar. Bağlantı ilk kullanımda açılır,
+    thread'ler arasında paylaşılabilir ve bir kilitle seri hale getirilir.
+    """
+
+    def __init__(self) -> None:
+        self._conn: Optional[sqlite3.Connection] = None
+        self._lock = threading.RLock()
+
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        with self._lock:
+            if self._conn is None:
+                self._conn = database.get_db_connection(check_same_thread=False)
+            yield self._conn
+
+    def close(self) -> None:
+        """Bağlantıyı kapatır; sonraki çağrı yeni bir bağlantı açar."""
+        with self._lock:
+            if self._conn is not None:
+                self._conn.close()
+                self._conn = None
 
     def save(self, document: Document) -> None:
-        conn = get_db_connection()
-        try:
+        with self._connection() as conn:
             with conn:
                 # 1. Document tablosuna kaydet/güncelle
                 conn.execute(
@@ -58,12 +82,9 @@ class SqliteDocumentRepository(IDocumentRepository):
                         (page.document_id, page.page_number, page.status.value, page.image_path,
                          ocr_text, layout_json, confidence, proc_time, page.error_message)
                     )
-        finally:
-            conn.close()
 
     def get_by_id(self, job_id: str) -> Optional[Document]:
-        conn = get_db_connection()
-        try:
+        with self._connection() as conn:
             doc_row = conn.execute("SELECT * FROM documents WHERE id = ?", (job_id,)).fetchone()
             if not doc_row:
                 return None
@@ -74,34 +95,25 @@ class SqliteDocumentRepository(IDocumentRepository):
             ).fetchall()
 
             return DatabaseMapper.to_document_entity(doc_row, pages_rows)
-        finally:
-            conn.close()
 
     def list_all(self) -> List[Document]:
-        conn = get_db_connection()
-        try:
+        with self._connection() as conn:
             rows = conn.execute("SELECT * FROM documents ORDER BY created_at DESC").fetchall()
             return [DatabaseMapper.to_document_entity(row) for row in rows]
-        finally:
-            conn.close()
 
     def delete(self, job_id: str) -> None:
-        conn = get_db_connection()
-        try:
+        with self._connection() as conn:
             with conn:
                 conn.execute("DELETE FROM documents WHERE id = ?", (job_id,))
                 # Foreign key ON DELETE CASCADE olduğu varsayılıyor, 
                 # ama garantiye almak için manuel de silinebilir.
-        finally:
-            conn.close()
 
     def save_page(self, page) -> None:
         """
         Tek bir sayfanın tüm alanlarını UPSERT eder.
         ProcessPageUseCase içindeki hot-path'te N+1 sorgu yerine 1 sorgu çalışır.
         """
-        conn = get_db_connection()
-        try:
+        with self._connection() as conn:
             with conn:
                 layout_json = None
                 if page.layout_data:
@@ -133,45 +145,33 @@ class SqliteDocumentRepository(IDocumentRepository):
                     (page.document_id, page.page_number, page.status.value, page.image_path,
                      ocr_text, layout_json, confidence, proc_time, page.error_message),
                 )
-        finally:
-            conn.close()
 
     def get_summary(self, job_id: str) -> Optional[Document]:
-        conn = get_db_connection()
-        try:
+        with self._connection() as conn:
             row = conn.execute("SELECT * FROM documents WHERE id = ?", (job_id,)).fetchone()
             return DatabaseMapper.to_document_entity(row) if row else None
-        finally:
-            conn.close()
 
     def get_page(self, job_id: str, page_number: int) -> Optional[Page]:
-        conn = get_db_connection()
-        try:
+        with self._connection() as conn:
             row = conn.execute(
                 "SELECT * FROM processed_pages WHERE document_id = ? AND page_number = ?",
                 (job_id, page_number),
             ).fetchone()
             return DatabaseMapper.to_page_entity(row) if row else None
-        finally:
-            conn.close()
 
     def count_completed_pages(self, job_id: str) -> int:
-        conn = get_db_connection()
-        try:
+        with self._connection() as conn:
             return conn.execute(
                 "SELECT COUNT(*) FROM processed_pages WHERE document_id = ? AND status = ?",
                 (job_id, DocumentStatus.COMPLETED.value),
             ).fetchone()[0]
-        finally:
-            conn.close()
 
     def update_document_progress(self, job_id: str, processed_pages: int, status) -> None:
         """
         Sadece dokümanın processed_pages ve status alanlarını günceller.
         1 UPDATE sorgusu — tüm sayfaları yeniden yazmaz.
         """
-        conn = get_db_connection()
-        try:
+        with self._connection() as conn:
             with conn:
                 conn.execute(
                     """UPDATE documents
@@ -181,6 +181,4 @@ class SqliteDocumentRepository(IDocumentRepository):
                        WHERE id = ?""",
                     (processed_pages, status.value, job_id),
                 )
-        finally:
-            conn.close()
 
