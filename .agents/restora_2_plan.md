@@ -1,6 +1,6 @@
 # Restora 2.0 Geçiş Planı (Güncel)
 
-> Durum: **Aşama 0 büyük ölçüde tamamlandı (GPU baseline bekleniyor)** · Tarih: 2026-12-13
+> Durum: **Aşama 0 tamam (GPU baseline hariç) · Aşama 1 devam ediyor** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-13
 > Hedef: Tamamen yerel çalışan, tek kurulum dosyasıyla dağıtılan, OCR motoru ve GPU üreticisinden bağımsız bir Windows masaüstü uygulaması.
 
 ## 0. Özet
@@ -46,6 +46,7 @@ Bu yüzden sıra şöyle: **ölç → Python'da düzelt → worker'ı ayır → 
 | E13 | `cancel_job` başka işlere ait sayfaları kuyruğa geri koyarken bitmemiş iş sayacını şişiriyor | `async_processing_queue.py` | `queue.join()` hiç dönmüyor; güvenli kapanış/drain yapılamıyor (xfail testi var) |
 | E14 | SQLite çağrıları async kod içinde senkron çalışıyor | Repository + use case'ler | Event loop bloklanıyor; 200 sayfada hız 459 → 318 sayfa/dk |
 | E15 | `_group_lines_into_blocks` çıktısı kaydedilmeden atılıyor; frontend'deki `SectionView` hiçbir yerde kullanılmıyor | `surya_ocr_engine.py`, `SectionView.tsx` | Ölü hesaplama; Rust'a taşınmasına gerek yok |
+| E16 | PDFium thread-safe değil; iki worker aynı anda rasterize edince sayfalar "Data format error" ile düşüyor | `engine/preprocessor.py` | ✅ Düzeltildi (`fca4be3`): süreç genelinde `PDFIUM_LOCK` |
 
 ---
 
@@ -96,20 +97,31 @@ Kurallar:
 
 **Bitti sayılır:** `pytest` geçiyor (1108 test + 2 xfail; 1044 tanesi yerel golden vaka); `benchmarks/BASELINE.md` dosyasında OCR'sız referans var, GPU referansı bekleniyor.
 
-### Aşama 1: Python tarafında pipeline düzeltmeleri
-**Amaç:** Mimariyi değiştirmeden kazancın büyük kısmını almak ve E1–E9'u kapatmak.
+### Aşama 1: Python tarafında pipeline düzeltmeleri — **devam ediyor**
+**Amaç:** Mimariyi değiştirmeden kazancın büyük kısmını almak ve E1–E16'yı kapatmak.
 
-- [ ] **E1/E2:** `IPageRasterizer` arayüzü (domain) ve `PdfiumRasterizer` implementasyonu (infrastructure). `IFileStorage`'a `get_page_image_path` eklenir, `isinstance` kontrolü kalkar.
-- [ ] **E3:** `ILogger` use case'lere enjekte edilir.
-- [ ] **E5:** Tek GPU worker. Kuyruktan N sayfa alınır ve Surya predictor'larına liste halinde verilir (`[img1, …, imgN]`). Batch boyutu ayarlanabilir; VRAM'e göre otomatik ayarlama sonra gelir. Rasterize ve post-process CPU'da GPU ile eş zamanlı çalışır.
-- [ ] **E6:** Repository'ye `get_page(job_id, page_number)`, `get_status(job_id)` ve `count_completed(job_id)` eklenir. Sayfa başına en fazla 3 küçük sorgu yapılır.
-- [ ] **E7:** `PRAGMA journal_mode=WAL`, `synchronous=NORMAL`, tek uzun ömürlü bağlantı.
-- [ ] **E8:** Açılışta `PENDING`/`PROCESSING` durumundaki sayfalar yeniden kuyruğa alınır. Bu kuyruğu dayanıklı hale getirir; ayrı bir tablo gerekmez.
-- [ ] **E9:** Surya satır confidence değerleri okunur; sayfa confidence'ı bunların ortalaması olur.
-- [ ] **E12:** Her bağlantıda `PRAGMA foreign_keys=ON`; mevcut DB'deki yetim sayfa satırları temizlenir.
-- [ ] **E13:** `cancel_job` sayacı tutarlı tutar (geri konan her öğe için `task_done`) ya da iptal, kuyruğu boşaltmak yerine yalnızca bayrağa dayanır.
-- [ ] **E14:** DB çağrıları `asyncio.to_thread` ile ya da tek bir DB thread'i üzerinden çalışır; event loop bloklanmaz.
-- [ ] **E15:** Gruplanmış blokların akıbetine karar verilir: ya kullanılır (kaydedilir ve `SectionView` bağlanır) ya da `_group_lines_into_blocks` ve `SectionView` kaldırılır.
+**Çalışma şekli:** Her adım ayrı uygulanır; testler ve (gerekiyorsa) önceki commit'le A/B benchmark
+çalıştırılır, adım ayrı commit'lenir, sonuç kullanıcıya gösterilir ve **bir sonraki adım için onay alınır.**
+Ölçümler `benchmarks/PROGRESS.md` dosyasına işlenir.
+
+Tamamlananlar:
+- [x] **1. E12** foreign keys açık (`5673381`); gerçek `restora.db`'deki 1505 yetim sayfa satırı yedek alınarak silindi (27.2 MB → 7.7 MB, yedek: `backend/restora.db.bak`).
+- [x] **2. E7** WAL + `synchronous=NORMAL` (`64b1438`). Ölçülebilir hız farkı yok; eşzamanlı okuma/yazma için tutuldu.
+- [x] **3. E6** hedefli sorgular: `get_summary`, `get_page`, `count_completed_pages` (`a97a6f0`). 200 sayfa: 37.5 s → 26.3 s.
+- [x] **E16** PDFium kilidi (`fca4be3`). Sayfa düşmeleri bitti; OCR'sız benchmark'ta rasterize seri olduğu için %30 maliyet (gerçek OCR'da önemsiz).
+- [x] **4a. E14 (kısmi)** tek, uzun ömürlü, kilitli SQLite bağlantısı (`27ada59`). DB sıcak yol 6.9 s → 0.3 s.
+
+Plandan çıkarılanlar (gerekçeli):
+- ~~**4b.** Repository arayüzünü async yapmak~~ — 4a'dan sonra 200 sayfada toplam DB süresi 0.3 s (sayfa başına ~1.5 ms); event loop blokajı pratikte kalmadı. Async repository Aşama 4'te SQLx ile doğal olarak gelecek.
+- ~~PDFium kilidini daraltmak (PNG yazmayı kilit dışına almak)~~ — maliyet yalnızca OCR'sız benchmark'ta görünüyor; gerçek kullanımda OCR sayfa başına saniyeler sürüyor ve zaten `_ocr_lock` ile seri.
+
+Kalanlar (sırayla):
+- [ ] **5. E13:** `cancel_job` bitmemiş iş sayacını tutarlı tutar (geri konan her öğe için `task_done` ya da yalnızca bayrağa dayanan iptal). Kalan tek `xfail` testi yeşile dönmeli.
+- [ ] **6. E1–E3:** `IPageRasterizer` arayüzü (domain) + `PdfiumRasterizer` (infrastructure, `PDFIUM_LOCK` buraya taşınır); `IFileStorage`'a `get_page_image_path`; `isinstance` kontrolü kalkar; `ILogger` use case'lere enjekte edilir. Davranış değişmemeli.
+- [ ] **7. E8:** Açılışta `PENDING`/`PROCESSING` sayfalar yeniden kuyruğa alınır.
+- [ ] **8. E9:** Surya satır confidence'larının ortalaması sayfa confidence'ı olur (sabit 0.95 yerine).
+- [ ] **9. E15:** Gruplanmış bloklar için **kullanıcı kararı**: ya kaydedilip `SectionView` bağlanır ya da ikisi de silinir.
+- [ ] **10. E5:** Tek GPU worker + Surya'ya batch. **GPU baseline'ı gerektirir.**
 
 **Bitti sayılır:** Testler geçiyor; 20 ve 200 sayfalık benchmark'ta toplam süre ve en yüksek VRAM, baseline'la yan yana raporlanmış. Hedef ≥ %30 hızlanma; tutmazsa nedeni yazılır.
 
@@ -190,5 +202,10 @@ Sunum katmanı geçişi:
 
 ## 5. Hemen sonraki adım
 
-1. GPU'lu makinede Surya baseline'ı alınır (`benchmarks/BASELINE.md` §2).
-2. Aşama 1 başlar. Önerilen sıra (riski düşük ve ölçülebilir olandan başlayarak): E12 → E7 → E6 + E14 (OCR'sız benchmark'ta hemen görünür) → E13 → E1–E3 → E5 (GPU baseline'ı gerektirir) → E8 → E9 → E15 kararı.
+1. Aşama 1'in **5. adımı (E13)**: kuyruk iptal sayacı.
+2. Paralelde: GPU'lu makinede Surya baseline'ı (`benchmarks/BASELINE.md` §2). 10. adım (E5) bunu bekliyor.
+
+Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok).
+Testler: `backend\venv\Scripts\python.exe -m pytest` (backend/ içinden). Benchmark örnekleri:
+`benchmarks/make_sample_pdf.py --pages 20|200`. A/B için önceki commit scratchpad'de `git worktree` ile açılıp
+iki taraf art arda 3'er kez çalıştırılır.
