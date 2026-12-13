@@ -132,6 +132,29 @@ def test_cancellation_during_ocr_discards_result(
     assert notifications.events() == ["page_started"]
 
 
+def test_deletion_during_ocr_leaves_no_page_rows(
+    sqlite_db, storage, notifications, png_bytes
+):
+    """Gerçek SQLite ile: OCR sürerken silinen dokümandan DB'de satır kalmaz."""
+    import sqlite3
+
+    from infrastructure.database.sqlite_document_repository import SqliteDocumentRepository
+
+    repository = SqliteDocumentRepository()
+    document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
+
+    async def delete_while_running(_image_path: str) -> None:
+        repository.delete(document.id)
+
+    engine = FakeOCREngine(before_return=delete_while_running)
+    _run(repository, storage, engine, notifications, document, 1)
+
+    with sqlite3.connect(sqlite_db) as conn:
+        rows = conn.execute("SELECT COUNT(*) FROM processed_pages").fetchone()[0]
+    assert rows == 0
+    assert notifications.events() == ["page_started"]
+
+
 def test_missing_document_is_ignored(repository, storage, ocr_engine, notifications):
     use_case = ProcessPageUseCase(repository, storage, ocr_engine, notifications)
     asyncio.run(use_case.execute("yok", 1, "/yok.pdf"))

@@ -98,4 +98,7 @@ def get_db_connection() -> sqlite3.Connection:
     """
     conn = sqlite3.connect(DB_NAME)
     conn.row_factory = sqlite3.Row
+    # SQLite yabancı anahtarları bağlantı başına ve varsayılan olarak kapalı tutar;
+    # açılmazsa processed_pages üzerindeki ON DELETE CASCADE çalışmaz.
+    conn.execute("PRAGMA foreign_keys = ON")
     return conn

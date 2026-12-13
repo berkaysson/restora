@@ -118,11 +118,6 @@ def test_delete_removes_document(repo):
     assert repo.get_by_id("job-1") is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="PRAGMA foreign_keys kapalı olduğu için ON DELETE CASCADE çalışmıyor; "
-    "silinen dokümanın sayfa satırları DB'de kalıyor. Aşama 1'de düzeltilecek.",
-)
 def test_delete_removes_page_rows(repo, sqlite_db):
     repo.save(_document())
     repo.delete("job-1")
@@ -132,3 +127,20 @@ def test_delete_removes_page_rows(repo, sqlite_db):
             "SELECT COUNT(*) FROM processed_pages WHERE document_id = 'job-1'"
         ).fetchone()[0]
     assert orphans == 0
+
+
+def test_delete_keeps_pages_of_other_documents(repo):
+    repo.save(_document("a"))
+    repo.save(_document("b"))
+    repo.delete("a")
+
+    assert len(repo.get_by_id("b").pages) == 2
+
+
+def test_save_page_for_deleted_document_is_rejected(repo):
+    """Silinmiş bir dokümana sayfa yazılamaz; eskiden sessizce yetim satır oluşuyordu."""
+    repo.save(_document())
+    repo.delete("job-1")
+
+    with pytest.raises(sqlite3.IntegrityError):
+        repo.save_page(_completed_page())
