@@ -60,11 +60,9 @@ class UploadDocumentUseCase:
         ext = os.path.splitext(file_path)[1].lower()
         if ext == ".pdf":
             try:
-                import pypdfium2 as pdfium
-                pdf = pdfium.PdfDocument(file_path)
-                count = len(pdf)
-                pdf.close()
-                return count
+                # PDFium kilidi worker thread'lerindeki rasterize ile çakışmayı önler.
+                from engine.preprocessor import count_pdf_pages
+                return count_pdf_pages(file_path)
             except Exception:
                 return 1
         return 1  # Resim dosyaları tek sayfadır
