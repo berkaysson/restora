@@ -305,11 +305,25 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
     }
 
 
+def _failed_pages(result: dict) -> int:
+    statuses = result["page_statuses"]
+    return result["pages"] - statuses.get("completed", 0) + result["ocr_errors"]
+
+
 def _markdown(report: dict) -> str:
     r, env = report["result"], report["environment"]
+    failed = _failed_pages(r)
     lines = [
         f"# Benchmark: {report['label']}",
         "",
+    ]
+    if failed:
+        lines += [
+            f"> **UYARI: {failed} sayfa başarısız. Bu ölçüm geçersizdir;"
+            " süreler hatalı sayfaları da içerir.**",
+            "",
+        ]
+    lines += [
         f"- Tarih: {report['timestamp']}",
         f"- Girdi: `{report['input']}` ({r['pages']} sayfa)",
         f"- Mod: {'OCR yok (--no-ocr; sabit, gerçekçi boyutta sahte sonuç)' if report['no_ocr'] else 'Surya OCR'}, eşzamanlılık: {report['concurrency']}",
@@ -408,6 +422,9 @@ def main() -> int:
     (RESULTS / f"{stem}.md").write_text(markdown, encoding="utf-8")
     print(markdown)
     print(f"Sonuçlar: {RESULTS / stem}.(json|md)")
+    failed = _failed_pages(result)
+    if failed:
+        print(f"HATA: {failed} sayfa başarısız oldu; ölçüm geçersiz.", file=sys.stderr)
 
     if not args.keep:
         import shutil
@@ -415,7 +432,7 @@ def main() -> int:
         shutil.rmtree(workdir, ignore_errors=True)
     else:
         print(f"Çalışma klasörü: {workdir}")
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
