@@ -26,6 +26,8 @@ def init_db() -> None:
         - processed_pages: Individual page processing status and data
     """
     conn = sqlite3.connect(DB_NAME)
+    # WAL kalıcıdır (dosyaya yazılır): okuyucular yazarı, yazar okuyucuları beklemez.
+    conn.execute("PRAGMA journal_mode = WAL")
     c = conn.cursor()
 
     # Documents table for multi-page PDFs
@@ -101,4 +103,7 @@ def get_db_connection() -> sqlite3.Connection:
     # SQLite yabancı anahtarları bağlantı başına ve varsayılan olarak kapalı tutar;
     # açılmazsa processed_pages üzerindeki ON DELETE CASCADE çalışmaz.
     conn.execute("PRAGMA foreign_keys = ON")
+    # WAL ile NORMAL güvenlidir (DB bozulmaz); yalnızca elektrik kesintisinde son
+    # commit'ler kaybolabilir. Her commit'te fsync yapılmadığı için yazmalar hızlanır.
+    conn.execute("PRAGMA synchronous = NORMAL")
     return conn
