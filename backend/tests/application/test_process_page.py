@@ -133,14 +133,12 @@ def test_cancellation_during_ocr_discards_result(
 
 
 def test_deletion_during_ocr_leaves_no_page_rows(
-    sqlite_db, storage, notifications, png_bytes
+    sqlite_db, sqlite_repo, storage, notifications, png_bytes
 ):
     """Gerçek SQLite ile: OCR sürerken silinen dokümandan DB'de satır kalmaz."""
     import sqlite3
 
-    from infrastructure.database.sqlite_document_repository import SqliteDocumentRepository
-
-    repository = SqliteDocumentRepository()
+    repository = sqlite_repo
     document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
 
     async def delete_while_running(_image_path: str) -> None:
@@ -192,11 +190,9 @@ def test_missing_page_is_ignored(repository, storage, ocr_engine, notifications,
     assert notifications.messages == []
 
 
-def test_progress_with_real_sqlite(sqlite_db, storage, ocr_engine, notifications, pdf_bytes):
+def test_progress_with_real_sqlite(sqlite_repo, storage, ocr_engine, notifications, pdf_bytes):
     """Hedefli sorgularla ilerleme ve tamamlanma gerçek SQLite'ta da doğru hesaplanır."""
-    from infrastructure.database.sqlite_document_repository import SqliteDocumentRepository
-
-    repository = SqliteDocumentRepository()
+    repository = sqlite_repo
     document = _seed(repository, storage, "kitap.pdf", pdf_bytes, total_pages=3)
 
     _run(repository, storage, ocr_engine, notifications, document, 2)

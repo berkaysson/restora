@@ -67,6 +67,16 @@ def sqlite_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
+def sqlite_repo(sqlite_db):
+    """Geçici DB'ye bağlı gerçek repository; test sonunda bağlantısını kapatır."""
+    from infrastructure.database.sqlite_document_repository import SqliteDocumentRepository
+
+    repo = SqliteDocumentRepository()
+    yield repo
+    repo.close()
+
+
+@pytest.fixture
 def pdf_bytes() -> bytes:
     return make_pdf(pages=3)
 

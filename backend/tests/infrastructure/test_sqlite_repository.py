@@ -31,8 +31,8 @@ def _completed_page(job_id: str = "job-1", page_number: int = 1) -> Page:
 
 
 @pytest.fixture
-def repo(sqlite_db) -> SqliteDocumentRepository:
-    return SqliteDocumentRepository()
+def repo(sqlite_repo) -> SqliteDocumentRepository:
+    return sqlite_repo
 
 
 def test_save_and_get_roundtrip(repo):
