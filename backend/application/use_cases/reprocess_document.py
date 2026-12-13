@@ -1,12 +1,11 @@
 import os
 import json
 from domain.entities.page import Page
-from domain.interfaces import IDocumentRepository, IFileStorage, ITaskQueue
+from domain.interfaces import IDocumentRepository, IFileStorage, ILogger, ITaskQueue
 from domain.value_objects.document_status import DocumentStatus
 from domain.value_objects.ocr_result import OCRResult, LayoutData
 from domain.exceptions.business_exceptions import DocumentNotFoundException
 from application.dto.document_dto import DocumentDTO
-from logger import log_manager
 
 
 class ReprocessDocumentUseCase:
@@ -27,10 +26,13 @@ class ReprocessDocumentUseCase:
         repository: IDocumentRepository,
         storage: IFileStorage,
         task_queue: ITaskQueue,
+        *,
+        logger: ILogger,
     ):
         self.repository = repository
         self.storage = storage
         self.task_queue = task_queue
+        self.logger = logger
 
     async def execute(self, job_id: str) -> DocumentDTO:
         """
@@ -49,7 +51,7 @@ class ReprocessDocumentUseCase:
         if not document:
             raise DocumentNotFoundException(job_id)
 
-        await log_manager.log(
+        await self.logger.log(
             f"ReprocessDocument: Starting reprocess for job {job_id} "
             f"({document.filename}, {document.total_pages} pages)",
             "backend",
@@ -83,12 +85,12 @@ class ReprocessDocumentUseCase:
                     page.mark_as_completed(final_img_path, ocr_result, layout_data)
                     document.processed_pages += 1
 
-                    await log_manager.log(
+                    await self.logger.log(
                         f"Reprocess: Page {page.page_number} recovered from {os.path.basename(ocr_path)}.",
                         "backend",
                     )
                 except Exception as e:
-                    await log_manager.log(
+                    await self.logger.log(
                         f"Reprocess: Failed to recover page {page.page_number} from JSON: {e}",
                         "backend",
                     )
@@ -110,13 +112,13 @@ class ReprocessDocumentUseCase:
         # 4. Doküman durumunu güncelle
         if document.processed_pages >= document.total_pages:
             document.mark_as_completed()
-            await log_manager.log(
+            await self.logger.log(
                 f"Reprocess: Job {job_id} fully recovered from existing files. No OCR needed.",
                 "backend",
             )
         else:
             document.status = DocumentStatus.PROCESSING
-            await log_manager.log(
+            await self.logger.log(
                 f"Reprocess: Job {job_id} — {document.processed_pages} recovered, "
                 f"{len(pages_to_enqueue)} pages will be OCR'd.",
                 "backend",

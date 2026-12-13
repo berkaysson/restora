@@ -6,7 +6,8 @@ from application.use_cases.process_page import ProcessPageUseCase
 from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.value_objects.document_status import DocumentStatus
-from tests.fakes import FakeOCREngine
+from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
+from tests.fakes import FakeLogger, FakeOCREngine
 
 
 def _seed(repository, storage, filename: str, content: bytes, total_pages: int) -> Document:
@@ -18,8 +19,16 @@ def _seed(repository, storage, filename: str, content: bytes, total_pages: int) 
     return document
 
 
+def _use_case(repository, storage, ocr_engine, notifications) -> ProcessPageUseCase:
+    logger = FakeLogger()
+    return ProcessPageUseCase(
+        repository, storage, ocr_engine, notifications,
+        rasterizer=PdfiumRasterizer(logger), logger=logger,
+    )
+
+
 def _run(repository, storage, ocr_engine, notifications, document: Document, page_number: int):
-    use_case = ProcessPageUseCase(repository, storage, ocr_engine, notifications)
+    use_case = _use_case(repository, storage, ocr_engine, notifications)
     asyncio.run(use_case.execute(document.id, page_number, document.file_path))
 
 
@@ -154,7 +163,7 @@ def test_deletion_during_ocr_leaves_no_page_rows(
 
 
 def test_missing_document_is_ignored(repository, storage, ocr_engine, notifications):
-    use_case = ProcessPageUseCase(repository, storage, ocr_engine, notifications)
+    use_case = _use_case(repository, storage, ocr_engine, notifications)
     asyncio.run(use_case.execute("yok", 1, "/yok.pdf"))
     assert ocr_engine.calls == []
     assert notifications.messages == []

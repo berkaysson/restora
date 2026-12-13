@@ -2,10 +2,15 @@ import os
 import time
 import shutil
 from typing import Optional
-from domain.interfaces import IDocumentRepository, IFileStorage, IOCREngine, INotificationService
+from domain.interfaces import (
+    IDocumentRepository,
+    IFileStorage,
+    ILogger,
+    INotificationService,
+    IOCREngine,
+    IPageRasterizer,
+)
 from domain.value_objects.document_status import DocumentStatus
-from infrastructure.storage.local_file_storage import LocalFileStorage
-from logger import log_manager
 
 
 class ProcessPageUseCase:
@@ -36,12 +41,17 @@ class ProcessPageUseCase:
         repository: IDocumentRepository,
         storage: IFileStorage,
         ocr_engine: IOCREngine,
-        notification_service: Optional[INotificationService] = None
+        notification_service: Optional[INotificationService] = None,
+        *,
+        rasterizer: IPageRasterizer,
+        logger: ILogger,
     ):
         self.repository = repository
         self.storage = storage
         self.ocr_engine = ocr_engine
         self.notification_service = notification_service
+        self.rasterizer = rasterizer
+        self.logger = logger
 
     async def execute(self, job_id: str, page_number: int, file_path: str) -> None:
         """
@@ -55,19 +65,19 @@ class ProcessPageUseCase:
         # Document özetini çek (sayfalar olmadan; maliyet doküman boyutundan bağımsız)
         document = self.repository.get_summary(job_id)
         if not document:
-            await log_manager.log(f"ProcessPage Error: Document {job_id} not found", "backend")
+            await self.logger.log(f"ProcessPage Error: Document {job_id} not found", "backend")
             return
 
         # İlgili sayfa entity'sini çek
         page = self.repository.get_page(job_id, page_number)
         if not page:
-            await log_manager.log(
+            await self.logger.log(
                 f"ProcessPage Error: Page {page_number} not found in document {job_id}", "backend"
             )
             return
 
         try:
-            await log_manager.log(
+            await self.logger.log(
                 f"ProcessPage: Starting page {page_number}/{document.total_pages} of job {job_id}",
                 "backend"
             )
@@ -87,22 +97,11 @@ class ProcessPageUseCase:
             # 2. PDF ise bu sayfayı resme çevir ve kalıcı konuma kaydet
             ext = os.path.splitext(file_path)[1].lower()
             if ext == ".pdf":
-                from engine import preprocessor
-
-                # Geçici konuma çıkart
-                temp_image_path = await preprocessor.extract_pdf_page(file_path, page_number)
-
-                # Kalıcı yolu belirle (eski storage_manager ile uyumlu: pages/page_001.png)
-                if isinstance(self.storage, LocalFileStorage):
-                    final_image_path = self.storage.get_page_image_path(job_id, page_number)
-                else:
-                    # Fallback: job dizini altına yaz
-                    pages_dir = os.path.join(os.path.dirname(file_path), "pages")
-                    os.makedirs(pages_dir, exist_ok=True)
-                    final_image_path = os.path.join(pages_dir, f"page_{page_number:03d}.png")
-
-                shutil.move(temp_image_path, final_image_path)
-                page_image_path = final_image_path
+                # Sayfayı doğrudan kalıcı konumuna (pages/page_001.png) rasterize et
+                final_image_path = self.storage.get_page_image_path(job_id, page_number)
+                page_image_path = await self.rasterizer.rasterize_page(
+                    file_path, page_number, final_image_path
+                )
             else:
                 # Resim dosyası ise doğrudan kullan
                 page_image_path = file_path
@@ -115,7 +114,7 @@ class ProcessPageUseCase:
             # Check if document was deleted or cancelled during OCR processing
             current_doc = self.repository.get_summary(job_id)
             if not current_doc or current_doc.status == DocumentStatus.CANCELLED:
-                await log_manager.log(
+                await self.logger.log(
                     f"ProcessPage: Document {job_id} was deleted or cancelled during OCR. Aborting save.",
                     "backend"
                 )
@@ -161,7 +160,7 @@ class ProcessPageUseCase:
 
                 if completed_count >= fresh_doc.total_pages:
                     new_status = DocumentStatus.COMPLETED
-                    await log_manager.log(f"ProcessPage: Job {job_id} fully completed!", "backend")
+                    await self.logger.log(f"ProcessPage: Job {job_id} fully completed!", "backend")
                 else:
                     new_status = fresh_doc.status
 
@@ -179,12 +178,12 @@ class ProcessPageUseCase:
                         "status": new_status.value
                     })
 
-            await log_manager.log(
+            await self.logger.log(
                 f"ProcessPage: Page {page_number} completed in {processing_time:.2f}s", "backend"
             )
 
         except Exception as e:
-            await log_manager.log(
+            await self.logger.log(
                 f"ProcessPage Error: Page {page_number} of job {job_id} failed: {e}", "backend"
             )
             page.mark_as_failed(str(e))

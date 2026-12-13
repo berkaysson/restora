@@ -70,6 +70,24 @@ class IFileStorage(ABC):
     def delete_job_directory(self, job_id: str) -> None:
         pass
 
+    @abstractmethod
+    def get_page_image_path(self, job_id: str, page_number: int) -> str:
+        """Sayfa resminin kalıcı yolunu döner (örn. uploads/{job_id}/pages/page_001.png)."""
+        pass
+
+class IPageRasterizer(ABC):
+    """Çok sayfalı belgelerden (PDF) sayfa resmi üretir."""
+
+    @abstractmethod
+    def count_pages(self, document_path: str) -> int:
+        """Belgedeki sayfa sayısını döner (bloklayıcı)."""
+        pass
+
+    @abstractmethod
+    async def rasterize_page(self, document_path: str, page_number: int, output_path: str) -> str:
+        """Sayfayı (1-indexed) PNG olarak output_path'e yazar ve yolu döner."""
+        pass
+
 class IOCREngine(ABC):
     @abstractmethod
     async def process_page(self, image_path: str) -> Tuple[str, OCRResult, LayoutData]:

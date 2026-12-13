@@ -9,6 +9,7 @@ from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.exceptions.business_exceptions import DocumentNotFoundException
 from domain.value_objects.document_status import DocumentStatus
+from tests.fakes import FakeLogger
 
 
 def _seed(repository, storage, pdf_bytes, total_pages: int = 3) -> Document:
@@ -34,7 +35,7 @@ def _write_ocr_json(storage, job_id: str, page_number: int, text: str) -> None:
 
 
 def _execute(repository, storage, task_queue, job_id: str):
-    return asyncio.run(ReprocessDocumentUseCase(repository, storage, task_queue).execute(job_id))
+    return asyncio.run(ReprocessDocumentUseCase(repository, storage, task_queue, logger=FakeLogger()).execute(job_id))
 
 
 def test_recovers_existing_pages_and_enqueues_missing(

@@ -13,7 +13,9 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
 | E16 PDFium kilidi (düzeltme) | `fca4be3` | 200 sayfa, 2 worker, A/B ×3 | 25.93 s | 33.57 s | **%30 daha yavaş**, ama yarış durumu kapandı (aşağıya bkz.) |
 | 4a. Kalıcı DB bağlantısı | `27ada59` | 200 sayfa, 2 worker, A/B ×3 | 33.46 s | 32.24 s | DB sıcak yol 6.88 s → 0.32 s (**-%95**); toplam -%4 |
 | | | 20 sayfa, 2 worker, A/B ×3 | 3.38 s | 3.26 s | DB 0.71 s → 0.05 s |
-| 5. E13 kuyruk iptal sayacı | (bu commit) | — | — | — | Doğruluk düzeltmesi; yalnızca iptal anında çalışır, performans ölçülmedi |
+| 5. E13 kuyruk iptal sayacı | `ca60fe9` | — | — | — | Doğruluk düzeltmesi; yalnızca iptal anında çalışır, performans ölçülmedi |
+| 6. E1–E3 katman ayrımı | (bu commit) | 200 sayfa, 2 worker, A/B ×3 | 31.95 s | 32.05 s | **Fark yok** (yapısal değişiklik; beklenen) |
+| | | 20 sayfa, 2 worker, A/B ×3 | 3.15 s | 3.24 s | Fark gürültü içinde (~90 ms) |
 
 ## Notlar
 
@@ -57,3 +59,13 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
   ait öğeler `put` ile geri konunca sayaç yeniden artıyor. Bitmemiş iş sayacı kuyruktaki öğe
   sayısına eşit kalıyor, `queue.join()` dönebiliyor.
 - Kalan son `xfail` testi normal teste döndü: 1129 test geçiyor, xfail yok.
+
+### 6. adım (E1–E3 katman ayrımı)
+- `IPageRasterizer` (domain) + `PdfiumRasterizer` (`infrastructure/pdf/`); `PDFIUM_LOCK` buraya
+  taşındı, `engine/preprocessor.py` aynı kilidi import ediyor (tek kilit testle korunuyor).
+- `IFileStorage.get_page_image_path` eklendi; `ProcessPageUseCase`'teki `isinstance` kontrolü ve
+  geçici dosya + taşıma kalktı: sayfa doğrudan `pages/page_001.png` yoluna yazılıyor.
+- `ILogger` ProcessPage, Cancel, Delete ve Reprocess use case'lerine enjekte ediliyor; Upload sayfa
+  sayısını rasterizer'dan alıyor. `application/` artık yalnızca `domain`'e bağımlı
+  (`tests/application/test_layering.py` bunu koruyor). Testler: 1143 geçiyor.
+- Benchmark betiği yeni kablolamaya uyarlandı (`rasterize` artık `PdfiumRasterizer.rasterize_page`).

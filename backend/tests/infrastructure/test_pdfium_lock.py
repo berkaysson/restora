@@ -12,6 +12,9 @@ import pytest
 from PIL import Image
 
 from engine import preprocessor
+from infrastructure.pdf import pdfium_rasterizer
+from infrastructure.pdf.pdfium_rasterizer import PDFIUM_LOCK, PdfiumRasterizer
+from tests.fakes import FakeLogger
 
 
 class _ConcurrencyProbe:
@@ -56,19 +59,31 @@ def probe(monkeypatch) -> _ConcurrencyProbe:
         def close(self):
             probe.leave()
 
-    monkeypatch.setattr(preprocessor.pdfium, "PdfDocument", FakePdf)
+    # pypdfium2 modülü tek nesne: iki modül de aynı PdfDocument'ı görür.
+    monkeypatch.setattr(pdfium_rasterizer.pdfium, "PdfDocument", FakePdf)
     return probe
 
 
-def test_concurrent_pdf_operations_never_overlap(probe, tmp_path):
+@pytest.fixture
+def rasterizer() -> PdfiumRasterizer:
+    return PdfiumRasterizer(FakeLogger())
+
+
+def test_engine_and_rasterizer_share_one_lock():
+    assert preprocessor.PDFIUM_LOCK is PDFIUM_LOCK
+
+
+def test_concurrent_pdf_operations_never_overlap(probe, rasterizer, tmp_path):
     pdf_path = str(tmp_path / "kitap.pdf")
 
     async def scenario() -> None:
         await asyncio.gather(
-            *(preprocessor.extract_pdf_page(pdf_path, n) for n in range(1, 7)),
-            preprocessor.get_pdf_page_count(pdf_path),
+            *(
+                rasterizer.rasterize_page(pdf_path, n, str(tmp_path / f"p{n}.png"))
+                for n in range(1, 7)
+            ),
             preprocessor.convert_pdf_to_image(pdf_path),
-            asyncio.to_thread(preprocessor.count_pdf_pages, pdf_path),
+            asyncio.to_thread(rasterizer.count_pages, pdf_path),
         )
 
     asyncio.run(scenario())
@@ -77,17 +92,19 @@ def test_concurrent_pdf_operations_never_overlap(probe, tmp_path):
     assert probe.active == 0
 
 
-def test_document_is_closed_when_page_is_out_of_range(probe, tmp_path):
+def test_document_is_closed_when_page_is_out_of_range(probe, rasterizer, tmp_path):
     with pytest.raises(ValueError):
-        asyncio.run(preprocessor.extract_pdf_page(str(tmp_path / "kitap.pdf"), 99))
+        asyncio.run(
+            rasterizer.rasterize_page(str(tmp_path / "kitap.pdf"), 99, str(tmp_path / "x.png"))
+        )
     assert probe.active == 0
 
 
-def test_upload_page_count_uses_the_lock(probe, tmp_path):
+def test_upload_page_count_uses_the_lock(probe, rasterizer, tmp_path):
     from application.use_cases.upload_document import UploadDocumentUseCase
 
-    use_case = UploadDocumentUseCase(None, None, None)
-    with preprocessor.PDFIUM_LOCK:
+    use_case = UploadDocumentUseCase(None, None, None, rasterizer=rasterizer)
+    with PDFIUM_LOCK:
         result = {}
         worker = threading.Thread(
             target=lambda: result.setdefault("n", use_case._get_page_count(str(tmp_path / "a.pdf")))
