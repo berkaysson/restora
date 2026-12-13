@@ -11,8 +11,9 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
 | 3. E6 hedefli sorgular | `a97a6f0` | 200 sayfa, 2 worker, A/B ×3 | 37.49 s (320 sayfa/dk) | 26.31 s (456 sayfa/dk) | **%30 daha hızlı**; DB toplamı 20.1 s → 7.2 s |
 | | | 20 sayfa, 2 worker, A/B ×3 | 2.76 s | 2.71 s | Fark yok (beklenen: küçük belgede tam okuma zaten ucuzdu) |
 | E16 PDFium kilidi (düzeltme) | `fca4be3` | 200 sayfa, 2 worker, A/B ×3 | 25.93 s | 33.57 s | **%30 daha yavaş**, ama yarış durumu kapandı (aşağıya bkz.) |
-| 4a. Kalıcı DB bağlantısı | (bu commit) | 200 sayfa, 2 worker, A/B ×3 | 33.46 s | 32.24 s | DB sıcak yol 6.88 s → 0.32 s (**-%95**); toplam -%4 |
+| 4a. Kalıcı DB bağlantısı | `27ada59` | 200 sayfa, 2 worker, A/B ×3 | 33.46 s | 32.24 s | DB sıcak yol 6.88 s → 0.32 s (**-%95**); toplam -%4 |
 | | | 20 sayfa, 2 worker, A/B ×3 | 3.38 s | 3.26 s | DB 0.71 s → 0.05 s |
+| 5. E13 kuyruk iptal sayacı | (bu commit) | — | — | — | Doğruluk düzeltmesi; yalnızca iptal anında çalışır, performans ölçülmedi |
 
 ## Notlar
 
@@ -50,3 +51,9 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
 - Her çağrıda bağlantı açma/kapama yükü kalktı; DB sıcak yol maliyeti neredeyse sıfır.
 - Toplam süredeki kazanç küçük (%4), çünkü OCR'sız modda darboğaz artık seri rasterize
   (200 × ~160 ms ≈ 32 s).
+
+### 5. adım (E13 kuyruk iptal sayacı)
+- `cancel_job` kuyruğu boşaltırken artık aldığı her öğe için `task_done` çağırıyor; başka işlere
+  ait öğeler `put` ile geri konunca sayaç yeniden artıyor. Bitmemiş iş sayacı kuyruktaki öğe
+  sayısına eşit kalıyor, `queue.join()` dönebiliyor.
+- Kalan son `xfail` testi normal teste döndü: 1129 test geçiyor, xfail yok.

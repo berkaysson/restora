@@ -54,17 +54,19 @@ class AsyncProcessingQueue(ITaskQueue):
                 f"Queue: Job {job_id} marked for cancellation", "backend"
             )
 
-            # 1. Kuyruktaki bu job'a ait elemanları temizle
+            # 1. Kuyruktaki bu job'a ait elemanları temizle.
+            # Alınan her öğe task_done ile kapatılır; geri konan öğeler put ile
+            # sayacı yeniden artırır. Böylece bitmemiş iş sayacı kuyruktaki
+            # öğe sayısıyla tutarlı kalır ve queue.join() dönebilir.
             temp_list = []
             while not self.queue.empty():
                 try:
                     item = self.queue.get_nowait()
-                    if item[0] != job_id:
-                        temp_list.append(item)
-                    else:
-                        self.queue.task_done()
                 except asyncio.QueueEmpty:
                     break
+                self.queue.task_done()
+                if item[0] != job_id:
+                    temp_list.append(item)
 
             for item in temp_list:
                 await self.queue.put(item)

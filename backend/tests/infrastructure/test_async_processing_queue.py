@@ -1,8 +1,6 @@
 import asyncio
 from typing import List, Tuple
 
-import pytest
-
 from infrastructure.queue.async_processing_queue import AsyncProcessingQueue
 
 
@@ -76,11 +74,6 @@ def test_cancel_skips_pending_pages_of_that_job_only():
     assert processed == [("devam", 1)]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="cancel_job, başka işlere ait sayfaları kuyruğa geri koyarken task_done çağırmıyor; "
-    "bitmemiş iş sayacı şişiyor ve queue.join() hiç dönmüyor. Aşama 1'de düzeltilecek.",
-)
 def test_cancel_keeps_unfinished_task_counter_consistent():
     async def processor(*_args) -> None:
         return None

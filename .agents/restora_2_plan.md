@@ -43,7 +43,7 @@ Bu yüzden sıra şöyle: **ölç → Python'da düzelt → worker'ı ayır → 
 | E10 | Frontend servis katmanını atlıyor; `localhost:8000` 4 dosyada doğrudan yazılmış | `FileList.tsx`, `useFileProcessing.ts`, `ImagePreview.tsx`, `LogContext.tsx` | Tauri'ye geçişte her biri ayrıca değiştirilmek zorunda |
 | E11 | ~~Hiç test yok~~ → Aşama 0'da kapatıldı | `backend/tests/` | — |
 | E12 | `PRAGMA foreign_keys` kapalı; `ON DELETE CASCADE` çalışmıyor | `database.py` | Silinen dokümanların sayfa satırları DB'de kalıyor (xfail testi var) |
-| E13 | `cancel_job` başka işlere ait sayfaları kuyruğa geri koyarken bitmemiş iş sayacını şişiriyor | `async_processing_queue.py` | `queue.join()` hiç dönmüyor; güvenli kapanış/drain yapılamıyor (xfail testi var) |
+| E13 | `cancel_job` başka işlere ait sayfaları kuyruğa geri koyarken bitmemiş iş sayacını şişiriyor | `async_processing_queue.py` | ✅ Düzeltildi: alınan her öğe için `task_done`; sayaç tutarlı, `queue.join()` dönüyor |
 | E14 | SQLite çağrıları async kod içinde senkron çalışıyor | Repository + use case'ler | Event loop bloklanıyor; 200 sayfada hız 459 → 318 sayfa/dk |
 | E15 | `_group_lines_into_blocks` çıktısı kaydedilmeden atılıyor; frontend'deki `SectionView` hiçbir yerde kullanılmıyor | `surya_ocr_engine.py`, `SectionView.tsx` | Ölü hesaplama; Rust'a taşınmasına gerek yok |
 | E16 | PDFium thread-safe değil; iki worker aynı anda rasterize edince sayfalar "Data format error" ile düşüyor | `engine/preprocessor.py` | ✅ Düzeltildi (`fca4be3`): süreç genelinde `PDFIUM_LOCK` |
@@ -110,13 +110,13 @@ Tamamlananlar:
 - [x] **3. E6** hedefli sorgular: `get_summary`, `get_page`, `count_completed_pages` (`a97a6f0`). 200 sayfa: 37.5 s → 26.3 s.
 - [x] **E16** PDFium kilidi (`fca4be3`). Sayfa düşmeleri bitti; OCR'sız benchmark'ta rasterize seri olduğu için %30 maliyet (gerçek OCR'da önemsiz).
 - [x] **4a. E14 (kısmi)** tek, uzun ömürlü, kilitli SQLite bağlantısı (`27ada59`). DB sıcak yol 6.9 s → 0.3 s.
+- [x] **5. E13** `cancel_job` alınan her öğe için `task_done` çağırıyor; bitmemiş iş sayacı tutarlı. Son `xfail` testi normal teste döndü (1129 test geçiyor).
 
 Plandan çıkarılanlar (gerekçeli):
 - ~~**4b.** Repository arayüzünü async yapmak~~ — 4a'dan sonra 200 sayfada toplam DB süresi 0.3 s (sayfa başına ~1.5 ms); event loop blokajı pratikte kalmadı. Async repository Aşama 4'te SQLx ile doğal olarak gelecek.
 - ~~PDFium kilidini daraltmak (PNG yazmayı kilit dışına almak)~~ — maliyet yalnızca OCR'sız benchmark'ta görünüyor; gerçek kullanımda OCR sayfa başına saniyeler sürüyor ve zaten `_ocr_lock` ile seri.
 
 Kalanlar (sırayla):
-- [ ] **5. E13:** `cancel_job` bitmemiş iş sayacını tutarlı tutar (geri konan her öğe için `task_done` ya da yalnızca bayrağa dayanan iptal). Kalan tek `xfail` testi yeşile dönmeli.
 - [ ] **6. E1–E3:** `IPageRasterizer` arayüzü (domain) + `PdfiumRasterizer` (infrastructure, `PDFIUM_LOCK` buraya taşınır); `IFileStorage`'a `get_page_image_path`; `isinstance` kontrolü kalkar; `ILogger` use case'lere enjekte edilir. Davranış değişmemeli.
 - [ ] **7. E8:** Açılışta `PENDING`/`PROCESSING` sayfalar yeniden kuyruğa alınır.
 - [ ] **8. E9:** Surya satır confidence'larının ortalaması sayfa confidence'ı olur (sabit 0.95 yerine).
@@ -202,7 +202,7 @@ Sunum katmanı geçişi:
 
 ## 5. Hemen sonraki adım
 
-1. Aşama 1'in **5. adımı (E13)**: kuyruk iptal sayacı.
+1. Aşama 1'in **6. adımı (E1–E3)**: `IPageRasterizer` arayüzü, `isinstance` kontrolünün kalkması, `ILogger` enjeksiyonu.
 2. Paralelde: GPU'lu makinede Surya baseline'ı (`benchmarks/BASELINE.md` §2). 10. adım (E5) bunu bekliyor.
 
 Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok).
