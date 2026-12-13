@@ -235,8 +235,17 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
     preprocessor.extract_pdf_page = stats.wrap_async("rasterize", preprocessor.extract_pdf_page)
 
     repository = SqliteDocumentRepository()
-    for method in ("save", "get_by_id", "save_page", "update_document_progress"):
-        setattr(repository, method, stats.wrap_sync(f"db.{method}", getattr(repository, method)))
+    for method in (
+        "save",
+        "get_by_id",
+        "get_summary",
+        "get_page",
+        "save_page",
+        "count_completed_pages",
+        "update_document_progress",
+    ):
+        if hasattr(repository, method):  # eski commit'lerle A/B için
+            setattr(repository, method, stats.wrap_sync(f"db.{method}", getattr(repository, method)))
 
     storage = LocalFileStorage(base_dir=str(workdir / "uploads"))
     storage.save_json = stats.wrap_sync("json_write", storage.save_json)

@@ -2,7 +2,9 @@ import json
 import sqlite3
 from typing import List, Optional
 from domain.entities.document import Document
+from domain.entities.page import Page
 from domain.interfaces import IDocumentRepository
+from domain.value_objects.document_status import DocumentStatus
 from infrastructure.database.mappers import DatabaseMapper
 from database import DB_NAME, get_db_connection
 
@@ -131,6 +133,35 @@ class SqliteDocumentRepository(IDocumentRepository):
                     (page.document_id, page.page_number, page.status.value, page.image_path,
                      ocr_text, layout_json, confidence, proc_time, page.error_message),
                 )
+        finally:
+            conn.close()
+
+    def get_summary(self, job_id: str) -> Optional[Document]:
+        conn = get_db_connection()
+        try:
+            row = conn.execute("SELECT * FROM documents WHERE id = ?", (job_id,)).fetchone()
+            return DatabaseMapper.to_document_entity(row) if row else None
+        finally:
+            conn.close()
+
+    def get_page(self, job_id: str, page_number: int) -> Optional[Page]:
+        conn = get_db_connection()
+        try:
+            row = conn.execute(
+                "SELECT * FROM processed_pages WHERE document_id = ? AND page_number = ?",
+                (job_id, page_number),
+            ).fetchone()
+            return DatabaseMapper.to_page_entity(row) if row else None
+        finally:
+            conn.close()
+
+    def count_completed_pages(self, job_id: str) -> int:
+        conn = get_db_connection()
+        try:
+            return conn.execute(
+                "SELECT COUNT(*) FROM processed_pages WHERE document_id = ? AND status = ?",
+                (job_id, DocumentStatus.COMPLETED.value),
+            ).fetchone()[0]
         finally:
             conn.close()
 

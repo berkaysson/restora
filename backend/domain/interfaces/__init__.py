@@ -34,6 +34,25 @@ class IDocumentRepository(ABC):
         """Dokümanın processed_pages ve status alanını günceller (1 UPDATE sorgusu)."""
         pass
 
+    @abstractmethod
+    def get_summary(self, job_id: str) -> Optional[Document]:
+        """Dokümanı sayfaları OLMADAN getirir (pages boş liste).
+
+        Durum, sayfa sayısı ve dosya yolu gereken sıcak yollar için; sayfaların
+        layout verisini okumaz, maliyeti doküman boyutundan bağımsızdır.
+        """
+        pass
+
+    @abstractmethod
+    def get_page(self, job_id: str, page_number: int) -> Optional[Page]:
+        """Tek bir sayfayı getirir; yoksa None."""
+        pass
+
+    @abstractmethod
+    def count_completed_pages(self, job_id: str) -> int:
+        """Dokümanın COMPLETED durumundaki sayfa sayısını döner."""
+        pass
+
 class IFileStorage(ABC):
     @abstractmethod
     def save_file(self, job_id: str, filename: str, content: bytes) -> str:

@@ -16,10 +16,15 @@ class ProcessPageUseCase:
 
     Performans Notu:
         Eski `repository.save(document)` çağrısı tüm sayfaları yeniden yazarak
-        N+1 sorguya yol açıyordu. Bu Use Case artık targeted metodlar kullanır:
-          - repository.save_page(page)              → 1 sorgu (sadece bu sayfa)
-          - repository.update_document_progress()   → 1 sorgu (sadece sayaç)
-        Toplamda sayfa başına max 2 sorgu — N büyüdükçe fark çok belirgin.
+        N+1 sorguya yol açıyordu. Bu Use Case artık yalnızca hedefli metodlar kullanır
+        ve hiçbir çağrı dokümanın diğer sayfalarını okumaz:
+          - repository.get_summary()                → doküman satırı (sayfasız)
+          - repository.get_page()                   → sadece bu sayfa
+          - repository.save_page(page)              → sadece bu sayfa
+          - repository.count_completed_pages()      → tek COUNT sorgusu
+          - repository.update_document_progress()   → sadece sayaç
+        Sayfa başına maliyet doküman boyutundan bağımsızdır (eskiden get_by_id ile
+        her sayfada tüm sayfaların layout JSON'u 3 kez okunuyordu).
 
     Dosya yapısı (eski storage_manager.py ile uyumlu):
         uploads/{job_id}/pages/page_001.png          ← kalıcı sayfa resmi
@@ -47,14 +52,14 @@ class ProcessPageUseCase:
         """
         start_time = time.time()
 
-        # Document'ı çek (sayfa listesi dahil)
-        document = self.repository.get_by_id(job_id)
+        # Document özetini çek (sayfalar olmadan; maliyet doküman boyutundan bağımsız)
+        document = self.repository.get_summary(job_id)
         if not document:
             await log_manager.log(f"ProcessPage Error: Document {job_id} not found", "backend")
             return
 
-        # İlgili sayfa entity'sini bul
-        page = next((p for p in document.pages if p.page_number == page_number), None)
+        # İlgili sayfa entity'sini çek
+        page = self.repository.get_page(job_id, page_number)
         if not page:
             await log_manager.log(
                 f"ProcessPage Error: Page {page_number} not found in document {job_id}", "backend"
@@ -108,7 +113,7 @@ class ProcessPageUseCase:
             )
 
             # Check if document was deleted or cancelled during OCR processing
-            current_doc = self.repository.get_by_id(job_id)
+            current_doc = self.repository.get_summary(job_id)
             if not current_doc or current_doc.status == DocumentStatus.CANCELLED:
                 await log_manager.log(
                     f"ProcessPage: Document {job_id} was deleted or cancelled during OCR. Aborting save.",
@@ -150,12 +155,10 @@ class ProcessPageUseCase:
             self.repository.save_page(page)
 
             # Fetch a fresh document state to calculate actual progress (prevents lost update concurrency issues)
-            fresh_doc = self.repository.get_by_id(job_id)
+            fresh_doc = self.repository.get_summary(job_id)
             if fresh_doc:
-                completed_count = sum(
-                    1 for p in fresh_doc.pages if p.status == DocumentStatus.COMPLETED
-                )
-                
+                completed_count = self.repository.count_completed_pages(job_id)
+
                 if completed_count >= fresh_doc.total_pages:
                     new_status = DocumentStatus.COMPLETED
                     await log_manager.log(f"ProcessPage: Job {job_id} fully completed!", "backend")

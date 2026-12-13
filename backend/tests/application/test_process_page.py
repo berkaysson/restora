@@ -165,17 +165,48 @@ def test_missing_document_is_ignored(repository, storage, ocr_engine, notificati
 def test_repository_access_pattern_per_page(
     repository, storage, ocr_engine, notifications, png_bytes
 ):
-    """Aşama 1 (E6) öncesi referans: sayfa başına 3 tam doküman okuması yapılıyor."""
+    """E6: sayfa işlenirken dokümanın tüm sayfaları (get_by_id) hiç okunmaz."""
     document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
     repository.calls.clear()
 
     _run(repository, storage, ocr_engine, notifications, document, 1)
 
     assert repository.calls == [
-        "get_by_id",
+        "get_summary",
+        "get_page",
         "save_page",
-        "get_by_id",
+        "get_summary",
         "save_page",
-        "get_by_id",
+        "get_summary",
+        "count_completed_pages",
         "update_document_progress",
     ]
+
+
+def test_missing_page_is_ignored(repository, storage, ocr_engine, notifications, png_bytes):
+    document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
+
+    _run(repository, storage, ocr_engine, notifications, document, 5)
+
+    assert ocr_engine.calls == []
+    assert notifications.messages == []
+
+
+def test_progress_with_real_sqlite(sqlite_db, storage, ocr_engine, notifications, pdf_bytes):
+    """Hedefli sorgularla ilerleme ve tamamlanma gerçek SQLite'ta da doğru hesaplanır."""
+    from infrastructure.database.sqlite_document_repository import SqliteDocumentRepository
+
+    repository = SqliteDocumentRepository()
+    document = _seed(repository, storage, "kitap.pdf", pdf_bytes, total_pages=3)
+
+    _run(repository, storage, ocr_engine, notifications, document, 2)
+    partial = repository.get_by_id(document.id)
+    assert partial.processed_pages == 1
+    assert partial.status == DocumentStatus.PENDING
+
+    for page_number in (1, 3):
+        _run(repository, storage, ocr_engine, notifications, document, page_number)
+    done = repository.get_by_id(document.id)
+    assert done.processed_pages == 3
+    assert done.status == DocumentStatus.COMPLETED
+    assert all(p.status == DocumentStatus.COMPLETED for p in done.pages)

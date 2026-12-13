@@ -58,6 +58,30 @@ class InMemoryDocumentRepository(IDocumentRepository):
         document.processed_pages = processed_pages
         document.status = status
 
+    def get_summary(self, job_id: str) -> Optional[Document]:
+        self.calls.append("get_summary")
+        document = self._documents.get(job_id)
+        if not document:
+            return None
+        summary = copy.copy(document)
+        summary.pages = []
+        return copy.deepcopy(summary)
+
+    def get_page(self, job_id: str, page_number: int) -> Optional[Page]:
+        self.calls.append("get_page")
+        document = self._documents.get(job_id)
+        if not document:
+            return None
+        page = next((p for p in document.pages if p.page_number == page_number), None)
+        return copy.deepcopy(page) if page else None
+
+    def count_completed_pages(self, job_id: str) -> int:
+        self.calls.append("count_completed_pages")
+        document = self._documents.get(job_id)
+        if not document:
+            return 0
+        return sum(1 for p in document.pages if p.status == DocumentStatus.COMPLETED)
+
     # Test yardımcıları -------------------------------------------------
 
     def set_status(self, job_id: str, status: DocumentStatus) -> None:
