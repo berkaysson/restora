@@ -6,3 +6,5 @@ venv/
 tests/fixtures/layout_golden_local/
 # Veritabanı yedekleri
 *.db.bak
+*.db-wal
+*.db-shm
