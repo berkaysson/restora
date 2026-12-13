@@ -1,0 +1,12 @@
+{
+  "description": "Satır merkezi blok sınırının tam üzerindeyse blok içinde sayılır (<= karşılaştırması).",
+  "text_lines": [
+    {"text": "sınır", "confidence": 0.5, "bbox": [90, 90, 110, 110]}
+  ],
+  "layout_blocks": [
+    {"label": "SectionHeader", "bbox": [0, 0, 100, 100], "position": 1}
+  ],
+  "expected_blocks": [
+    {"text": "sınır", "bbox": [90, 90, 110, 110], "confidence": 0.5, "layout_label": "SectionHeader", "position": 1, "line_indices": [0]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "description": "Bloğa düşmeyen satırlar dikey boşluğa göre kümelenir: boşluk < 1.5 x ortalama satır yüksekliği ise aynı küme. Eşitlik yeni küme başlatır. Etiket 'Text', position 0.",
+  "text_lines": [
+    {"text": "a", "confidence": 1.0, "bbox": [0, 0, 100, 10]},
+    {"text": "b", "confidence": 0.5, "bbox": [0, 12, 100, 22]},
+    {"text": "c", "confidence": 0.25, "bbox": [0, 60, 100, 70]},
+    {"text": "d", "confidence": 1.0, "bbox": [0, 85, 100, 95]}
+  ],
+  "layout_blocks": [],
+  "expected_blocks": [
+    {"text": "a b", "bbox": [0, 0, 100, 22], "confidence": 0.75, "layout_label": "Text", "position": 0, "line_indices": [0, 1]},
+    {"text": "c", "bbox": [0, 60, 100, 70], "confidence": 0.25, "layout_label": "Text", "position": 0, "line_indices": [2]},
+    {"text": "d", "bbox": [0, 85, 100, 95], "confidence": 1.0, "layout_label": "Text", "position": 0, "line_indices": [3]}
+  ]
+}

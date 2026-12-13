@@ -1,0 +1,11 @@
+{
+  "description": "MEVCUT DAVRANIŞ (tuhaflık): line_indices list.index() ile hesaplandığı için birebir aynı iki satır ilk satırın indeksini paylaşır. Rust portunda bu davranış ya korunmalı ya da bilinçli olarak düzeltilip bu fixture güncellenmelidir.",
+  "text_lines": [
+    {"text": "aynı", "confidence": 0.5, "bbox": [0, 0, 10, 10]},
+    {"text": "aynı", "confidence": 0.5, "bbox": [0, 0, 10, 10]}
+  ],
+  "layout_blocks": [],
+  "expected_blocks": [
+    {"text": "aynı aynı", "bbox": [0, 0, 10, 10], "confidence": 0.5, "layout_label": "Text", "position": 0, "line_indices": [0, 0]}
+  ]
+}

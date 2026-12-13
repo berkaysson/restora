@@ -1,0 +1,9 @@
+# Test ve benchmark bağımlılıkları.
+# Surya/torch gerektirmez: testler OCR modellerini hiç yüklemez (bkz. tests/conftest.py).
+# Gerçek OCR benchmark'ı için ayrıca requirements.txt kurulmalıdır.
+pytest
+fastapi
+pydantic
+pypdfium2
+pillow
+psutil

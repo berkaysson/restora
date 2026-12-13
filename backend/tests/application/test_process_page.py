@@ -1,0 +1,158 @@
+import asyncio
+import json
+from pathlib import Path
+
+from application.use_cases.process_page import ProcessPageUseCase
+from domain.entities.document import Document
+from domain.entities.page import Page
+from domain.value_objects.document_status import DocumentStatus
+from tests.fakes import FakeOCREngine
+
+
+def _seed(repository, storage, filename: str, content: bytes, total_pages: int) -> Document:
+    job_id = "job-1"
+    file_path = storage.save_file(job_id, filename, content)
+    document = Document(id=job_id, filename=filename, total_pages=total_pages, file_path=file_path)
+    document.pages = [Page(document_id=job_id, page_number=i) for i in range(1, total_pages + 1)]
+    repository.save(document)
+    return document
+
+
+def _run(repository, storage, ocr_engine, notifications, document: Document, page_number: int):
+    use_case = ProcessPageUseCase(repository, storage, ocr_engine, notifications)
+    asyncio.run(use_case.execute(document.id, page_number, document.file_path))
+
+
+def test_single_image_page_completes_document(
+    repository, storage, ocr_engine, notifications, png_bytes
+):
+    document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
+
+    _run(repository, storage, ocr_engine, notifications, document, 1)
+
+    saved = repository.get_by_id(document.id)
+    page = saved.pages[0]
+    assert page.status == DocumentStatus.COMPLETED
+    assert page.image_path == "uploads/job-1/pages/page_001.png"
+    assert page.ocr_result.text == "Merhaba dünya"
+    assert saved.status == DocumentStatus.COMPLETED
+    assert saved.processed_pages == 1
+    assert ocr_engine.calls == [document.file_path]
+    assert notifications.events() == ["page_started", "page_completed"]
+    assert notifications.messages[-1][1]["status"] == "completed"
+
+
+def test_ocr_json_is_written_with_stable_schema(
+    repository, storage, ocr_engine, notifications, png_bytes
+):
+    document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
+
+    _run(repository, storage, ocr_engine, notifications, document, 1)
+
+    ocr_json = Path(storage.get_page_ocr_path(document.id, 1))
+    data = json.loads(ocr_json.read_text(encoding="utf-8"))
+    assert set(data) == {"job_id", "page_number", "text", "confidence", "processing_time", "layout"}
+    assert set(data["layout"]) == {"width", "height", "blocks", "lines"}
+    assert data["page_number"] == 1
+    assert data["confidence"] == 0.95
+
+
+def test_partial_progress_does_not_complete_document(
+    repository, storage, ocr_engine, notifications, pdf_bytes
+):
+    document = _seed(repository, storage, "kitap.pdf", pdf_bytes, total_pages=3)
+
+    _run(repository, storage, ocr_engine, notifications, document, 2)
+
+    saved = repository.get_by_id(document.id)
+    assert saved.processed_pages == 1
+    assert saved.status != DocumentStatus.COMPLETED
+    assert [p.status for p in saved.pages] == [
+        DocumentStatus.PENDING,
+        DocumentStatus.COMPLETED,
+        DocumentStatus.PENDING,
+    ]
+
+
+def test_pdf_page_is_rasterized_to_permanent_location(
+    repository, storage, ocr_engine, notifications, pdf_bytes
+):
+    document = _seed(repository, storage, "kitap.pdf", pdf_bytes, total_pages=3)
+
+    _run(repository, storage, ocr_engine, notifications, document, 2)
+
+    page_image = Path(storage.get_page_image_path(document.id, 2))
+    assert page_image.is_file()
+    assert ocr_engine.calls == [str(page_image)]
+    # Geçici render dosyası taşınmış olmalı, PDF'in yanında kalmamalı.
+    leftovers = list(Path(document.file_path).parent.glob("*_page*.png"))
+    assert leftovers == []
+
+
+def test_all_pages_processed_completes_document(
+    repository, storage, ocr_engine, notifications, pdf_bytes
+):
+    document = _seed(repository, storage, "kitap.pdf", pdf_bytes, total_pages=3)
+
+    for page_number in (3, 1, 2):
+        _run(repository, storage, ocr_engine, notifications, document, page_number)
+
+    saved = repository.get_by_id(document.id)
+    assert saved.status == DocumentStatus.COMPLETED
+    assert saved.processed_pages == 3
+
+
+def test_ocr_failure_marks_page_failed(repository, storage, notifications, png_bytes):
+    document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
+    engine = FakeOCREngine(error=RuntimeError("CUDA out of memory"))
+
+    _run(repository, storage, engine, notifications, document, 1)
+
+    page = repository.get_by_id(document.id).pages[0]
+    assert page.status == DocumentStatus.FAILED
+    assert "CUDA out of memory" in page.error_message
+    assert notifications.events() == ["page_started", "page_failed"]
+
+
+def test_cancellation_during_ocr_discards_result(
+    repository, storage, notifications, png_bytes
+):
+    document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
+
+    async def cancel_while_running(_image_path: str) -> None:
+        repository.set_status(document.id, DocumentStatus.CANCELLED)
+
+    engine = FakeOCREngine(before_return=cancel_while_running)
+
+    _run(repository, storage, engine, notifications, document, 1)
+
+    page = repository.get_by_id(document.id).pages[0]
+    assert page.status == DocumentStatus.PROCESSING
+    assert not Path(storage.get_page_ocr_path(document.id, 1)).exists()
+    assert notifications.events() == ["page_started"]
+
+
+def test_missing_document_is_ignored(repository, storage, ocr_engine, notifications):
+    use_case = ProcessPageUseCase(repository, storage, ocr_engine, notifications)
+    asyncio.run(use_case.execute("yok", 1, "/yok.pdf"))
+    assert ocr_engine.calls == []
+    assert notifications.messages == []
+
+
+def test_repository_access_pattern_per_page(
+    repository, storage, ocr_engine, notifications, png_bytes
+):
+    """Aşama 1 (E6) öncesi referans: sayfa başına 3 tam doküman okuması yapılıyor."""
+    document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
+    repository.calls.clear()
+
+    _run(repository, storage, ocr_engine, notifications, document, 1)
+
+    assert repository.calls == [
+        "get_by_id",
+        "save_page",
+        "get_by_id",
+        "save_page",
+        "get_by_id",
+        "update_document_progress",
+    ]

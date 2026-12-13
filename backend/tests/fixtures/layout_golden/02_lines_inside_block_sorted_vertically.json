@@ -1,0 +1,13 @@
+{
+  "description": "Aynı layout bloğundaki satırlar y1'e göre sıralanır; metin boşlukla birleşir, bbox birleşimi ve ortalama confidence alınır, line_indices girdi sırasındaki indekslerdir.",
+  "text_lines": [
+    {"text": "ikinci", "confidence": 0.75, "bbox": [10, 50, 90, 60]},
+    {"text": "birinci", "confidence": 0.5, "bbox": [5, 10, 95, 20]}
+  ],
+  "layout_blocks": [
+    {"label": "Text", "bbox": [0, 0, 100, 100], "position": 2}
+  ],
+  "expected_blocks": [
+    {"text": "birinci ikinci", "bbox": [5, 10, 95, 60], "confidence": 0.625, "layout_label": "Text", "position": 2, "line_indices": [1, 0]}
+  ]
+}

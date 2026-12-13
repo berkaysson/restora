@@ -1,0 +1,15 @@
+{
+  "description": "Çıktı sırası: önce layout blokları (blok indeks sırasıyla, boşlar atlanır), sonra gruplanmamış kümeler.",
+  "text_lines": [
+    {"text": "dış", "confidence": 0.5, "bbox": [0, 300, 100, 310]},
+    {"text": "iç", "confidence": 1.0, "bbox": [10, 110, 90, 120]}
+  ],
+  "layout_blocks": [
+    {"label": "Figure", "bbox": [0, 0, 50, 50], "position": 3},
+    {"label": "Text", "bbox": [0, 100, 100, 200], "position": 1}
+  ],
+  "expected_blocks": [
+    {"text": "iç", "bbox": [10, 110, 90, 120], "confidence": 1.0, "layout_label": "Text", "position": 1, "line_indices": [1]},
+    {"text": "dış", "bbox": [0, 300, 100, 310], "confidence": 0.5, "layout_label": "Text", "position": 0, "line_indices": [0]}
+  ]
+}

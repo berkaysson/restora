@@ -1,2 +1,6 @@
 *.pyc
 __pycache__/
+venv/
+.pytest_cache/
+# Yerel kitap içeriği taşır, repoya girmez (bkz. tests/tools/capture_layout_golden.py)
+tests/fixtures/layout_golden_local/
