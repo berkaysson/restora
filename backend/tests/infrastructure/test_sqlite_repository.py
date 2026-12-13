@@ -1,0 +1,134 @@
+import sqlite3
+
+import pytest
+
+from domain.entities.document import Document
+from domain.entities.page import Page
+from domain.value_objects.document_status import DocumentStatus
+from domain.value_objects.ocr_result import LayoutData, OCRResult
+from infrastructure.database.sqlite_document_repository import SqliteDocumentRepository
+
+
+def _document(job_id: str = "job-1", pages: int = 2) -> Document:
+    document = Document(id=job_id, filename="kitap.pdf", total_pages=pages, file_path="/x/kitap.pdf")
+    document.pages = [Page(document_id=job_id, page_number=i) for i in range(1, pages + 1)]
+    return document
+
+
+def _completed_page(job_id: str = "job-1", page_number: int = 1) -> Page:
+    page = Page(document_id=job_id, page_number=page_number)
+    page.mark_as_completed(
+        "uploads/job-1/pages/page_001.png",
+        OCRResult(text="Çığır açan şövalye", confidence=0.87, processing_time=3.2),
+        LayoutData(
+            width=1000,
+            height=1500,
+            blocks=[{"label": "Text", "bbox": [0, 0, 10, 10], "position": 1}],
+            lines=[{"text": "Çığır açan şövalye", "bbox": [0, 0, 10, 5], "confidence": 0.87}],
+        ),
+    )
+    return page
+
+
+@pytest.fixture
+def repo(sqlite_db) -> SqliteDocumentRepository:
+    return SqliteDocumentRepository()
+
+
+def test_save_and_get_roundtrip(repo):
+    repo.save(_document())
+
+    loaded = repo.get_by_id("job-1")
+
+    assert loaded.filename == "kitap.pdf"
+    assert loaded.total_pages == 2
+    assert loaded.status == DocumentStatus.PENDING
+    assert [p.page_number for p in loaded.pages] == [1, 2]
+    assert all(p.status == DocumentStatus.PENDING for p in loaded.pages)
+
+
+def test_get_missing_returns_none(repo):
+    assert repo.get_by_id("yok") is None
+
+
+def test_save_page_persists_ocr_and_layout_with_unicode(repo):
+    repo.save(_document())
+    repo.save_page(_completed_page())
+
+    page = repo.get_by_id("job-1").pages[0]
+
+    assert page.status == DocumentStatus.COMPLETED
+    assert page.ocr_result == OCRResult("Çığır açan şövalye", 0.87, 3.2)
+    assert page.layout_data.width == 1000
+    assert page.layout_data.blocks[0]["label"] == "Text"
+    assert page.layout_data.lines[0]["text"] == "Çığır açan şövalye"
+
+
+def test_save_page_does_not_touch_other_pages(repo):
+    repo.save(_document())
+    repo.save_page(_completed_page(page_number=1))
+
+    pages = repo.get_by_id("job-1").pages
+    assert [p.status for p in pages] == [DocumentStatus.COMPLETED, DocumentStatus.PENDING]
+
+
+def test_failed_page_keeps_error(repo):
+    repo.save(_document())
+    page = Page(document_id="job-1", page_number=2)
+    page.mark_as_failed("bellek yetersiz")
+    repo.save_page(page)
+
+    assert repo.get_by_id("job-1").pages[1].error_message == "bellek yetersiz"
+
+
+def test_update_document_progress(repo):
+    repo.save(_document())
+    repo.update_document_progress("job-1", 2, DocumentStatus.COMPLETED)
+
+    loaded = repo.get_by_id("job-1")
+    assert loaded.processed_pages == 2
+    assert loaded.status == DocumentStatus.COMPLETED
+
+
+def test_save_upserts_existing_document(repo):
+    document = _document()
+    repo.save(document)
+    document.processed_pages = 1
+    document.mark_as_processing()
+    repo.save(document)
+
+    loaded = repo.get_by_id("job-1")
+    assert loaded.processed_pages == 1
+    assert loaded.status == DocumentStatus.PROCESSING
+
+
+def test_list_all_returns_documents_without_pages(repo):
+    repo.save(_document("a"))
+    repo.save(_document("b"))
+
+    documents = repo.list_all()
+
+    assert sorted(d.id for d in documents) == ["a", "b"]
+    assert all(d.pages == [] for d in documents)
+
+
+def test_delete_removes_document(repo):
+    repo.save(_document())
+    repo.delete("job-1")
+    assert repo.get_by_id("job-1") is None
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="PRAGMA foreign_keys kapalı olduğu için ON DELETE CASCADE çalışmıyor; "
+    "silinen dokümanın sayfa satırları DB'de kalıyor. Aşama 1'de düzeltilecek.",
+)
+def test_delete_removes_page_rows(repo, sqlite_db):
+    repo.save(_document())
+    repo.delete("job-1")
+
+    with sqlite3.connect(sqlite_db) as conn:
+        orphans = conn.execute(
+            "SELECT COUNT(*) FROM processed_pages WHERE document_id = 'job-1'"
+        ).fetchone()[0]
+    assert orphans == 0

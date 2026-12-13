@@ -1,0 +1,127 @@
+"""Domain arayüzlerinin bellek içi (fake) implementasyonları.
+
+Fake'ler gerçek adaptörlerin gözlemlenebilir davranışını taklit eder:
+`InMemoryDocumentRepository` her okumada yeni bir kopya döner; böylece use case'in
+kaydetmeden yaptığı değişiklikler, SQLite'ta olduğu gibi, kalıcı hale gelmez.
+"""
+
+import copy
+from typing import Awaitable, Callable, Dict, List, Optional, Tuple
+
+from domain.entities.document import Document
+from domain.entities.page import Page
+from domain.interfaces import (
+    IDocumentRepository,
+    INotificationService,
+    IOCREngine,
+    ITaskQueue,
+)
+from domain.value_objects.document_status import DocumentStatus
+from domain.value_objects.ocr_result import LayoutData, OCRResult
+
+
+class InMemoryDocumentRepository(IDocumentRepository):
+    def __init__(self) -> None:
+        self._documents: Dict[str, Document] = {}
+        self.calls: List[str] = []
+
+    def save(self, document: Document) -> None:
+        self.calls.append("save")
+        self._documents[document.id] = copy.deepcopy(document)
+
+    def get_by_id(self, job_id: str) -> Optional[Document]:
+        self.calls.append("get_by_id")
+        document = self._documents.get(job_id)
+        return copy.deepcopy(document) if document else None
+
+    def list_all(self) -> List[Document]:
+        self.calls.append("list_all")
+        return [copy.deepcopy(d) for d in self._documents.values()]
+
+    def delete(self, job_id: str) -> None:
+        self.calls.append("delete")
+        self._documents.pop(job_id, None)
+
+    def save_page(self, page: Page) -> None:
+        self.calls.append("save_page")
+        document = self._documents[page.document_id]
+        document.pages = [
+            copy.deepcopy(page) if p.page_number == page.page_number else p
+            for p in document.pages
+        ]
+
+    def update_document_progress(
+        self, job_id: str, processed_pages: int, status: DocumentStatus
+    ) -> None:
+        self.calls.append("update_document_progress")
+        document = self._documents[job_id]
+        document.processed_pages = processed_pages
+        document.status = status
+
+    # Test yardımcıları -------------------------------------------------
+
+    def set_status(self, job_id: str, status: DocumentStatus) -> None:
+        self._documents[job_id].status = status
+
+
+class FakeTaskQueue(ITaskQueue):
+    def __init__(self) -> None:
+        self.enqueued: List[Tuple[str, int, str]] = []
+        self.cancelled: List[str] = []
+        self.started = False
+
+    async def enqueue_page(self, job_id: str, page_number: int, file_path: str) -> None:
+        self.enqueued.append((job_id, page_number, file_path))
+
+    async def cancel_job(self, job_id: str) -> None:
+        self.cancelled.append(job_id)
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self) -> None:
+        self.started = False
+
+
+class FakeNotificationService(INotificationService):
+    def __init__(self) -> None:
+        self.messages: List[Tuple[str, dict]] = []
+
+    async def broadcast(self, job_id: str, data: dict) -> None:
+        self.messages.append((job_id, data))
+
+    def events(self) -> List[str]:
+        return [data["event"] for _, data in self.messages]
+
+
+class FakeOCREngine(IOCREngine):
+    """Sabit bir sonuç döner; `before_return` ile OCR sırasında olan şeyler taklit edilir."""
+
+    def __init__(
+        self,
+        text: str = "Merhaba dünya",
+        confidence: float = 0.95,
+        layout: Optional[LayoutData] = None,
+        error: Optional[Exception] = None,
+        before_return: Optional[Callable[[str], Awaitable[None]]] = None,
+    ) -> None:
+        self.text = text
+        self.confidence = confidence
+        self.layout = layout or LayoutData(
+            width=100,
+            height=200,
+            blocks=[{"label": "Text", "bbox": [0, 0, 100, 50], "position": 1}],
+            lines=[{"text": text, "bbox": [0, 0, 100, 20], "confidence": confidence}],
+        )
+        self.error = error
+        self.before_return = before_return
+        self.calls: List[str] = []
+
+    async def process_page(self, image_path: str) -> Tuple[str, OCRResult, LayoutData]:
+        self.calls.append(image_path)
+        if self.before_return:
+            await self.before_return(image_path)
+        if self.error:
+            raise self.error
+        result = OCRResult(text=self.text, confidence=self.confidence, processing_time=0.0)
+        return image_path, result, self.layout

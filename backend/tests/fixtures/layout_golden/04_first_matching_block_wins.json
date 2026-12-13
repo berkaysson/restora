@@ -1,0 +1,13 @@
+{
+  "description": "Satır birden fazla bloğa düşüyorsa listedeki ilk blok kazanır; boş kalan bloklar çıktıya girmez.",
+  "text_lines": [
+    {"text": "çakışma", "confidence": 1.0, "bbox": [10, 10, 20, 20]}
+  ],
+  "layout_blocks": [
+    {"label": "Text", "bbox": [0, 0, 100, 100], "position": 1},
+    {"label": "Figure", "bbox": [0, 0, 200, 200], "position": 2}
+  ],
+  "expected_blocks": [
+    {"text": "çakışma", "bbox": [10, 10, 20, 20], "confidence": 1.0, "layout_label": "Text", "position": 1, "line_indices": [0]}
+  ]
+}

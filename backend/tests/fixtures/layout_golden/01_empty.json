@@ -1,0 +1,6 @@
+{
+  "description": "Satır ve layout bloğu yoksa çıktı boştur.",
+  "text_lines": [],
+  "layout_blocks": [],
+  "expected_blocks": []
+}

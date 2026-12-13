@@ -112,4 +112,14 @@ Tüm yeni API uç noktaları `/api/v2` ön eki ile sunulmaktadır:
 
 Clean Architecture yapısı sayesinde uygulamanın tüm use case'leri (iş akışları) sahte adaptörler (Mock/Fake Repository, Mock Storage) kullanılarak veritabanı bağlantısı veya Surya OCR kütüphanesine ihtiyaç duyulmadan saniyeler içerisinde test edilebilir.
 
+```powershell
+cd backend
+python -m venv venv
+venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+venv\Scripts\python.exe -m pytest
+```
+
+Testler Surya modellerini yüklemez (`tests/conftest.py`). Gerçek sayfalardan golden fixture üretmek için:
+`venv\Scripts\python.exe -m tests.tools.capture_layout_golden` (çıktı gitignore'dadır). Performans ölçümü için bkz. [`../benchmarks/README.md`](../benchmarks/README.md).
+
 Yeni bir servis, OCR kütüphanesi veya veritabanı altyapısı entegre etmek için sadece `domain/interfaces` altında tanımlanan soyut arayüzü implemente etmeniz ve bunu `api/dependencies.py` üzerinden sisteme enjekte etmeniz yeterlidir.
