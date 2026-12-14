@@ -1,6 +1,6 @@
 from typing import Tuple
 from domain.interfaces import IOCREngine
-from domain.value_objects.ocr_result import OCRResult, LayoutData
+from domain.value_objects.ocr_result import OCRResult, LayoutData, average_line_confidence
 from infrastructure.exceptions import OCREngineException
 
 # Mevcut engine modülünü import ediyoruz
@@ -18,13 +18,14 @@ class SuryaOCREngine(IOCREngine):
             # image_path (yeni path olabilir PDF ise), text, layout (dict) döner
             processed_image_path, text, layout_dict = await surya_process_page(image_path)
 
-            # OCRResult nesnesine paketleme
-            # Not: Mevcut engine confidence ve time bilgilerini layout içinde veya ayrı dönmüyor olabilir,
-            # gerekirse engine/core.py'den bu veriler de alınabilir.
+            lines = layout_dict.get("text_lines", [])
+
+            # Sayfa confidence'ı = Surya satır confidence'larının ortalaması.
+            # processing_time burada bilinmiyor; ProcessPageUseCase ölçüp doldurur.
             ocr_result = OCRResult(
                 text=text,
-                confidence=0.95,  # Varsayılan veya engine'den gelen veri
-                processing_time=0.0  # Engine içinde ölçülüp dönülebilir
+                confidence=average_line_confidence(lines),
+                processing_time=0.0,
             )
 
             # LayoutData nesnesine paketleme
@@ -32,7 +33,7 @@ class SuryaOCREngine(IOCREngine):
                 width=layout_dict.get("width", 0),
                 height=layout_dict.get("height", 0),
                 blocks=layout_dict.get("layout_blocks", []),
-                lines=layout_dict.get("text_lines", [])
+                lines=lines
             )
 
             return processed_image_path, ocr_result, layout_data

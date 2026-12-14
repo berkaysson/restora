@@ -215,3 +215,21 @@ def test_progress_with_real_sqlite(sqlite_repo, storage, ocr_engine, notificatio
     assert done.processed_pages == 3
     assert done.status == DocumentStatus.COMPLETED
     assert all(p.status == DocumentStatus.COMPLETED for p in done.pages)
+
+
+def test_measured_processing_time_is_saved_to_db_and_json(
+    repository, storage, notifications, png_bytes
+):
+    """Motor süreyi 0 döner; use case ölçtüğü süreyi hem DB'ye hem JSON'a yazar (E9)."""
+
+    async def slow(_):
+        await asyncio.sleep(0.02)
+
+    document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
+
+    _run(repository, storage, FakeOCREngine(before_return=slow), notifications, document, 1)
+
+    saved_time = repository.get_by_id(document.id).pages[0].ocr_result.processing_time
+    data = json.loads(Path(storage.get_page_ocr_path(document.id, 1)).read_text(encoding="utf-8"))
+    assert saved_time >= 0.02
+    assert saved_time == data["processing_time"]
