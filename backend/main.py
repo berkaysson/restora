@@ -46,23 +46,34 @@ async def startup_event():
     """Initialize application on startup."""
     await log_manager.log("FastAPI: Application starting...", "backend")
 
-    from api.dependencies import get_task_queue
-
-    new_queue = get_task_queue()
-    await new_queue.start()
+    from api.dependencies import get_recover_unfinished_pages_use_case, get_task_queue
 
     # Also ensure uploads exists here just in case logging needs it or logic
     if not os.path.exists(UPLOAD_DIR):
         os.makedirs(UPLOAD_DIR)
         await log_manager.log(f"System: Created '{UPLOAD_DIR}' directory.", "system")
 
+    db_ready = False
     try:
         init_db()
+        db_ready = True
         await log_manager.log("System: Database initialized successfully.", "system")
     except Exception as e:
         await log_manager.log(
             f"System Error: Database initialization failed: {e}", "system"
         )
+
+    new_queue = get_task_queue()
+    await new_queue.start()
+
+    # Önceki oturumda yarım kalan sayfaları yeniden kuyruğa al (E8)
+    if db_ready:
+        try:
+            await get_recover_unfinished_pages_use_case().execute()
+        except Exception as e:
+            await log_manager.log(
+                f"System Error: Recovering unfinished pages failed: {e}", "system"
+            )
 
 
 # Register API Routers

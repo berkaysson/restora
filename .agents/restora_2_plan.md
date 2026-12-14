@@ -1,6 +1,6 @@
 # Restora 2.0 Geçiş Planı (Güncel)
 
-> Durum: **Aşama 0 tamam (GPU baseline hariç) · Aşama 1 devam ediyor** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-13
+> Durum: **Aşama 0 tamam (GPU baseline hariç) · Aşama 1 devam ediyor** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-14
 > Hedef: Tamamen yerel çalışan, tek kurulum dosyasıyla dağıtılan, OCR motoru ve GPU üreticisinden bağımsız bir Windows masaüstü uygulaması.
 
 ## 0. Özet
@@ -38,7 +38,7 @@ Bu yüzden sıra şöyle: **ölç → Python'da düzelt → worker'ı ayır → 
 | E5 | Kuyruk tek GPU'da aynı anda 2 sayfa işliyor, batch yok | `async_processing_queue.py:19`, `engine/ocr.py` (`[pil_img]`) | GPU yetersiz besleniyor, VRAM çakışması |
 | E6 | Sayfa başına `get_by_id` 3 kez çağrılıyor, her çağrı tüm sayfaları yüklüyor | `process_page.py` | Sayfa sayısıyla büyüyen DB yükü |
 | E7 | SQLite WAL modu kapalı; her işlemde yeni bağlantı açılıyor | `database.py` | Eş zamanlı okuma/yazma yavaş |
-| E8 | Kuyruk yalnızca bellekte | `async_processing_queue.py` | Uygulama kapanınca bekleyen işler kayboluyor |
+| E8 | Kuyruk yalnızca bellekte | `async_processing_queue.py` | ✅ Düzeltildi (7. adım): açılışta `RecoverUnfinishedPagesUseCase` yarım kalan sayfaları yeniden kuyruğa alıyor |
 | E9 | Confidence sabit `0.95` | `infrastructure/ocr/surya_ocr_engine.py:26` | Düşük confidence filtreleri yanlış veriyle çalışıyor |
 | E10 | Frontend servis katmanını atlıyor; `localhost:8000` 4 dosyada doğrudan yazılmış | `FileList.tsx`, `useFileProcessing.ts`, `ImagePreview.tsx`, `LogContext.tsx` | Tauri'ye geçişte her biri ayrıca değiştirilmek zorunda |
 | E11 | ~~Hiç test yok~~ → Aşama 0'da kapatıldı | `backend/tests/` | — |
@@ -112,13 +112,13 @@ Tamamlananlar:
 - [x] **4a. E14 (kısmi)** tek, uzun ömürlü, kilitli SQLite bağlantısı (`27ada59`). DB sıcak yol 6.9 s → 0.3 s.
 - [x] **5. E13** `cancel_job` alınan her öğe için `task_done` çağırıyor; bitmemiş iş sayacı tutarlı. Son `xfail` testi normal teste döndü (1129 test geçiyor).
 - [x] **6. E1–E3** `IPageRasterizer` + `PdfiumRasterizer` (`PDFIUM_LOCK` taşındı), `IFileStorage.get_page_image_path`, `isinstance` kalktı, `ILogger` use case'lere enjekte ediliyor; `application/` yalnızca `domain`'e bağımlı (katman testi). Hız farkı yok (A/B).
+- [x] **7. E8** Açılışta `RecoverUnfinishedPagesUseCase`: `PENDING`/`PROCESSING` sayfalar (`list_unfinished_pages`, tek sorgu) belge ve sayfa sırasıyla yeniden kuyruğa alınıyor; `PROCESSING` → `PENDING`; kaynak dosyası silinmişse sayfa `FAILED`. `init_db` artık kuyruktan önce çalışıyor. 1154 test geçiyor.
 
 Plandan çıkarılanlar (gerekçeli):
 - ~~**4b.** Repository arayüzünü async yapmak~~ — 4a'dan sonra 200 sayfada toplam DB süresi 0.3 s (sayfa başına ~1.5 ms); event loop blokajı pratikte kalmadı. Async repository Aşama 4'te SQLx ile doğal olarak gelecek.
 - ~~PDFium kilidini daraltmak (PNG yazmayı kilit dışına almak)~~ — maliyet yalnızca OCR'sız benchmark'ta görünüyor; gerçek kullanımda OCR sayfa başına saniyeler sürüyor ve zaten `_ocr_lock` ile seri.
 
 Kalanlar (sırayla):
-- [ ] **7. E8:** Açılışta `PENDING`/`PROCESSING` sayfalar yeniden kuyruğa alınır.
 - [ ] **8. E9:** Surya satır confidence'larının ortalaması sayfa confidence'ı olur (sabit 0.95 yerine).
 - [ ] **9. E15:** Gruplanmış bloklar için **kullanıcı kararı**: ya kaydedilip `SectionView` bağlanır ya da ikisi de silinir.
 - [ ] **10. E5:** Tek GPU worker + Surya'ya batch. **GPU baseline'ı gerektirir.**
@@ -202,7 +202,7 @@ Sunum katmanı geçişi:
 
 ## 5. Hemen sonraki adım
 
-1. Aşama 1'in **7. adımı (E8)**: açılışta `PENDING`/`PROCESSING` sayfaların yeniden kuyruğa alınması.
+1. Aşama 1'in **8. adımı (E9)**: sabit 0.95 yerine Surya satır confidence'larının ortalaması.
 2. Paralelde: GPU'lu makinede Surya baseline'ı (`benchmarks/BASELINE.md` §2). 10. adım (E5) bunu bekliyor.
 
 Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok).

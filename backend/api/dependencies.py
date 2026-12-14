@@ -16,6 +16,7 @@ from application.use_cases.get_document import GetDocumentUseCase
 from application.use_cases.delete_document import DeleteDocumentUseCase
 from application.use_cases.cancel_document import CancelDocumentUseCase
 from application.use_cases.ingest_external_log import IngestExternalLogUseCase
+from application.use_cases.recover_unfinished_pages import RecoverUnfinishedPagesUseCase
 
 # Singletons
 _repository_instance = None
@@ -158,6 +159,13 @@ def get_cancel_document_use_case(
 ) -> CancelDocumentUseCase:
     return CancelDocumentUseCase(
         repository, storage, task_queue, notification_service, logger=logger
+    )
+
+
+def get_recover_unfinished_pages_use_case() -> RecoverUnfinishedPagesUseCase:
+    """Açılışta çağrılır (istek bağlamı yok, Depends kullanılmaz)."""
+    return RecoverUnfinishedPagesUseCase(
+        get_repository(), get_task_queue(), logger=get_logger()
     )
 
 
