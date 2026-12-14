@@ -81,8 +81,8 @@ export const ConfidenceView: React.FC<ConfidenceViewProps> = ({
             medianLineHeight,
           });
 
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          const [x1, y1, x2, y2] = line.bbox;
+          // Tooltip yönü için yalnızca üst kenar (y1) ve sağ kenar (x2) gerekir
+          const [, y1, x2] = line.bbox;
           const {
             leftPct: left,
             topPct: top,
