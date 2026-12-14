@@ -8,3 +8,5 @@ tests/fixtures/layout_golden_local/
 *.db.bak
 *.db-wal
 *.db-shm
+# Yerel veritabanı: kullanıcının kendi belgelerini taşır, repoya girmez (init_db ilk açılışta oluşturur)
+restora.db
