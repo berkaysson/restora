@@ -6,8 +6,20 @@ import type {
   AxiosError,
 } from "axios";
 
-// Base API URL
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+/**
+ * Backend'in kök adresi. Uygulamada yalnızca burada okunur; bileşenler ve
+ * hook'lar adres üretmez, `services/` katmanını kullanır.
+ * (Aşama 3'te Tauri, adresi açılışta bir komutla verecek; değişecek tek yer burası.)
+ */
+const BASE_URL: string = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+/** Backend'e göre bir WebSocket adresi üretir (http→ws, https→wss). */
+export const toWebSocketUrl = (path: string): string =>
+  `${BASE_URL.replace(/^http/, "ws")}${path}`;
+
+/** Backend'in sunduğu bir dosyanın (örn. `uploads/<job>/pages/page_001.png`) tam adresi. */
+export const toAssetUrl = (relativePath: string): string =>
+  `${BASE_URL}/${relativePath}`;
 
 /**
  * Creates and configures the Axios instance.

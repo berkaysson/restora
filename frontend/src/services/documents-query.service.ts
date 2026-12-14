@@ -1,5 +1,6 @@
 import type { AxiosRequestConfig, AxiosResponse } from "axios";
 import { BaseService } from "./base.service";
+import { toAssetUrl } from "../api/client";
 import { ENDPOINTS } from "../api/endpoints";
 import type { DocumentDTO, PageDTO } from "../api/types";
 
@@ -53,5 +54,13 @@ export class DocumentsQueryService extends BaseService {
       ENDPOINTS.DOCUMENTS.GET_PAGE(jobId, pageNumber),
       config,
     );
+  }
+
+  /**
+   * Full URL of a page image served by the backend
+   * @param imagePath Relative path as stored on the page (e.g. `uploads/<job>/pages/page_001.png`)
+   */
+  public static pageImageUrl(imagePath: string): string {
+    return toAssetUrl(imagePath);
   }
 }
