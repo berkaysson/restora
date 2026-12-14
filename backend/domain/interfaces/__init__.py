@@ -54,6 +54,11 @@ class IDocumentRepository(ABC):
         pass
 
     @abstractmethod
+    def count_finished_pages(self, job_id: str) -> Tuple[int, int]:
+        """Dokümanın (COMPLETED, FAILED) sayfa sayılarını tek sorguda döner."""
+        pass
+
+    @abstractmethod
     def list_unfinished_pages(self) -> List[Tuple[Page, str]]:
         """PENDING veya PROCESSING durumundaki tüm sayfaları (sayfa, kaynak dosya yolu) olarak döner.
 

@@ -83,6 +83,14 @@ class InMemoryDocumentRepository(IDocumentRepository):
             return 0
         return sum(1 for p in document.pages if p.status == DocumentStatus.COMPLETED)
 
+    def count_finished_pages(self, job_id: str) -> Tuple[int, int]:
+        self.calls.append("count_finished_pages")
+        document = self._documents.get(job_id)
+        if not document:
+            return 0, 0
+        statuses = [p.status for p in document.pages]
+        return statuses.count(DocumentStatus.COMPLETED), statuses.count(DocumentStatus.FAILED)
+
     def list_unfinished_pages(self) -> List[Tuple[Page, str]]:
         self.calls.append("list_unfinished_pages")
         unfinished = (DocumentStatus.PENDING, DocumentStatus.PROCESSING)

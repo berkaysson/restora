@@ -166,6 +166,15 @@ class SqliteDocumentRepository(IDocumentRepository):
                 (job_id, DocumentStatus.COMPLETED.value),
             ).fetchone()[0]
 
+    def count_finished_pages(self, job_id: str) -> Tuple[int, int]:
+        with self._connection() as conn:
+            row = conn.execute(
+                """SELECT COALESCE(SUM(status = ?), 0), COALESCE(SUM(status = ?), 0)
+                   FROM processed_pages WHERE document_id = ?""",
+                (DocumentStatus.COMPLETED.value, DocumentStatus.FAILED.value, job_id),
+            ).fetchone()
+            return int(row[0]), int(row[1])
+
     def list_unfinished_pages(self) -> List[Tuple[Page, str]]:
         # created_at saniye çözünürlüklü; aynı saniyedeki dokümanlar rowid ile sıralanır.
         with self._connection() as conn:
