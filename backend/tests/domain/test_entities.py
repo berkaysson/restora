@@ -6,7 +6,7 @@ from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.value_objects.document_status import DocumentStatus
 from domain.value_objects.external_log import ExternalLog
-from domain.value_objects.ocr_result import LayoutData, OCRResult
+from domain.value_objects.ocr_result import LayoutData, OCRResult, average_line_confidence
 
 
 def _ocr() -> OCRResult:
@@ -115,3 +115,24 @@ class TestExternalLog:
     def test_rejects_unknown_source(self):
         with pytest.raises(ValueError):
             ExternalLog(message="merhaba", source="unknown")
+
+
+# average_line_confidence (E9) -------------------------------------------
+
+
+def test_page_confidence_is_mean_of_line_confidences():
+    lines = [{"confidence": 0.9}, {"confidence": 0.6}, {"confidence": 0.75}]
+    assert average_line_confidence(lines) == pytest.approx(0.75)
+
+
+def test_page_confidence_is_zero_without_lines():
+    assert average_line_confidence([]) == 0.0
+
+
+def test_page_confidence_skips_lines_without_numeric_confidence():
+    lines = [{"confidence": 0.8}, {"confidence": None}, {}, {"confidence": True}, {"confidence": 0.4}]
+    assert average_line_confidence(lines) == pytest.approx(0.6)
+
+
+def test_page_confidence_is_zero_when_no_line_has_confidence():
+    assert average_line_confidence([{"text": "a"}, {"confidence": None}]) == 0.0

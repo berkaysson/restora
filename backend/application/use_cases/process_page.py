@@ -1,6 +1,7 @@
 import os
 import time
 import shutil
+from dataclasses import replace
 from typing import Optional
 from domain.interfaces import (
     IDocumentRepository,
@@ -129,6 +130,8 @@ class ProcessPageUseCase:
 
             # 5. Sonuçları JSON olarak kaydet (pages/page_001_ocr.json)
             processing_time = time.time() - start_time
+            # Motor süreyi bilmez; rasterize + OCR dahil ölçülen süre sonuca yazılır
+            ocr_result = replace(ocr_result, processing_time=processing_time)
             result_data = {
                 "job_id": job_id,
                 "page_number": page_number,

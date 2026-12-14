@@ -99,3 +99,29 @@ def test_missing_source_file_raises(repository, storage, task_queue, pdf_bytes):
 def test_unknown_document_raises(repository, storage, task_queue):
     with pytest.raises(DocumentNotFoundException):
         _execute(repository, storage, task_queue, "yok")
+
+
+def test_recovered_confidence_is_derived_from_lines_not_stored_value(
+    repository, storage, task_queue, pdf_bytes
+):
+    """Eski JSON'larda sabit 0.95 yazılı; geri yüklerken satırlardan hesaplanır (E9)."""
+    document = _seed(repository, storage, pdf_bytes, total_pages=1)
+    storage.save_json(
+        document.id,
+        "pages/page_001_ocr.json",
+        {
+            "text": "a\nb",
+            "confidence": 0.95,
+            "processing_time": 4.5,
+            "layout": {
+                "width": 10, "height": 20, "blocks": [],
+                "lines": [{"text": "a", "confidence": 0.5}, {"text": "b", "confidence": 0.7}],
+            },
+        },
+    )
+
+    _execute(repository, storage, task_queue, document.id)
+
+    result = repository.get_by_id(document.id).pages[0].ocr_result
+    assert result.confidence == pytest.approx(0.6)
+    assert result.processing_time == 4.5

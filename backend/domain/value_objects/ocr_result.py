@@ -15,3 +15,18 @@ class OCRResult:
     text: str
     confidence: float
     processing_time: float
+
+
+def average_line_confidence(lines: List[Dict[str, Any]]) -> float:
+    """Satır confidence'larının ortalaması; sayfanın confidence'ı budur.
+
+    Sayısal confidence'ı olmayan satırlar atlanır. Hiç satır yoksa (boş ya da
+    yalnızca resim içeren sayfa) 0.0 döner.
+    """
+    values = [
+        float(line["confidence"])
+        for line in lines
+        if isinstance(line.get("confidence"), (int, float))
+        and not isinstance(line.get("confidence"), bool)
+    ]
+    return sum(values) / len(values) if values else 0.0

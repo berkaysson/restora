@@ -3,7 +3,7 @@ import json
 from domain.entities.page import Page
 from domain.interfaces import IDocumentRepository, IFileStorage, ILogger, ITaskQueue
 from domain.value_objects.document_status import DocumentStatus
-from domain.value_objects.ocr_result import OCRResult, LayoutData
+from domain.value_objects.ocr_result import OCRResult, LayoutData, average_line_confidence
 from domain.exceptions.business_exceptions import DocumentNotFoundException
 from application.dto.document_dto import DocumentDTO
 
@@ -141,18 +141,19 @@ class ReprocessDocumentUseCase:
         with open(json_path, "r", encoding="utf-8") as f:
             data = json.load(f)
 
-        ocr_result = OCRResult(
-            text=data.get("text", ""),
-            confidence=data.get("confidence", 0.0),
-            processing_time=data.get("processing_time", 0.0),
-        )
-
         layout_raw = data.get("layout", {})
         layout_data = LayoutData(
             width=layout_raw.get("width", 0),
             height=layout_raw.get("height", 0),
             blocks=layout_raw.get("blocks", []),
             lines=layout_raw.get("lines", []),
+        )
+
+        # Eski JSON'larda confidence sabit 0.95 yazılı; satırlardan yeniden hesaplanır.
+        ocr_result = OCRResult(
+            text=data.get("text", ""),
+            confidence=average_line_confidence(layout_data.lines),
+            processing_time=data.get("processing_time", 0.0),
         )
 
         return ocr_result, layout_data
