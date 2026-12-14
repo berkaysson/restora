@@ -162,6 +162,93 @@ export function useFileProcessing() {
   // Check queue status periodically or rely on WS?
   // WS is better. We will connect specifically for the job.
 
+  /**
+   * Bir işin ilerleme akışını dinler; iş bitince tüm sayfaları yükler.
+   *
+   * Bağlantı açıldıktan sonra belgenin durumu bir kez sorgulanır: sayfalar
+   * bağlantı kurulmadan bitmişse `page_completed` mesajı hiç gelmez ve ekran
+   * "0 / N"de takılırdı. Sunucu istemciyi bağlantıyı kabul ettiği anda abone
+   * yaptığı için, bu sorgudan sonra biten her sayfa akıştan gelir.
+   *
+   * @param baseProgress İlerleme çubuğunun başladığı yüzde (yüklemede 30)
+   */
+  const watchProgress = useCallback(
+    (jobId: string, baseProgress: number) => {
+      const socket = RealtimeService.openProgressStream(jobId);
+      socketRef.current = socket;
+      let finished = false;
+
+      const updateProgress = (processed: number, total: number) => {
+        setProcessedPages(processed);
+        setTotalPages(total);
+        const work = total > 0 ? Math.round((processed / total) * (100 - baseProgress)) : 0;
+        setProgress(baseProgress + work);
+      };
+
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        setProgress(100);
+        addLog(`Frontend: Job ${jobId} completed`, "system");
+        socket.close();
+        if (socketRef.current === socket) socketRef.current = null;
+        setActiveJobId(null);
+        setTimeout(() => {
+          fetchAllPages(jobId);
+        }, 500);
+      };
+
+      socket.onopen = async () => {
+        addLog(`Frontend: Connected to progress stream for ${jobId}`, "system");
+        try {
+          const { data: doc } = await DocumentsQueryService.getDocument(jobId);
+          if (finished) return;
+          updateProgress(doc.processed_pages, doc.total_pages);
+          if (doc.status === "completed" || doc.processed_pages === doc.total_pages) {
+            addLog(`Frontend: Job ${jobId} finished before the stream connected`, "system");
+            finish();
+          }
+        } catch (e) {
+          // Akış yine çalışır; yalnızca kaçmış olabilecek tamamlanma görülemez
+          addLog(`Frontend: Could not check status of job ${jobId}: ${e}`, "frontend");
+        }
+      };
+
+      socket.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+
+          if (data.event === "page_completed") {
+            updateProgress(data.processed_pages, data.total_pages);
+            addLog(
+              `Frontend: Page ${data.page_number}/${data.total_pages} processed`,
+              "system",
+            );
+
+            if (data.status === "completed" || data.processed_pages === data.total_pages) {
+              finish();
+            }
+          } else if (data.event === "page_failed") {
+            addLog(
+              `Frontend: Page ${data.page_number} failed: ${data.error}`,
+              "system",
+            );
+          }
+        } catch (e) {
+          console.error("WS Parse Error", e);
+        }
+      };
+
+      socket.onerror = (error) => {
+        console.error("WS Error", error);
+        addLog(`Frontend: WebSocket error`, "system");
+        if (socketRef.current === socket) socketRef.current = null;
+        setActiveJobId(null);
+      };
+    },
+    [addLog, fetchAllPages, setProcessedPages, setTotalPages, setProgress, setActiveJobId],
+  );
+
   const handleUpload = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       if (!e.target.files?.[0]) return;
@@ -218,61 +305,7 @@ export function useFileProcessing() {
           setActiveJobId(jobId);
           setLoadingMessage("AI Analizi yapılıyor...");
           
-          // Connect to progress WS
-          const socket = RealtimeService.openProgressStream(jobId);
-          socketRef.current = socket;
-
-          socket.onopen = () => {
-            addLog(`Frontend: Connected to progress stream for ${jobId}`, "system");
-          };
-
-          socket.onmessage = (event) => {
-            try {
-              const data = JSON.parse(event.data);
-
-              if (data.event === "page_completed") {
-                setProcessedPages(data.processed_pages);
-                setTotalPages(data.total_pages);
-                
-                // Calculate progress: 30% uploaded + remaining 70% scale
-                const workProgress = data.total_pages > 0 
-                  ? Math.round((data.processed_pages / data.total_pages) * 70) 
-                  : 0;
-                setProgress(30 + workProgress);
-                
-                addLog(
-                  `Frontend: Page ${data.page_number}/${data.total_pages} processed`,
-                  "system"
-                );
-
-                if (data.status === "completed" || data.processed_pages === data.total_pages) {
-                  setProgress(100);
-                  addLog(`Frontend: Job ${jobId} completed`, "system");
-                  socket.close();
-                  socketRef.current = null;
-                  setActiveJobId(null);
-
-                  setTimeout(() => {
-                    fetchAllPages(jobId);
-                  }, 500);
-                }
-              } else if (data.event === "page_failed") {
-                addLog(
-                  `Frontend: Page ${data.page_number} failed: ${data.error}`,
-                  "system"
-                );
-              }
-            } catch (e) {
-              console.error("WS Parse Error", e);
-            }
-          };
-
-          socket.onerror = (error) => {
-            console.error("WS Error", error);
-            addLog(`Frontend: WebSocket error`, "system");
-            socketRef.current = null;
-            setActiveJobId(null);
-          };
+          watchProgress(jobId, 30);
         }
       } catch (err) {
         console.error(err);
@@ -294,6 +327,7 @@ export function useFileProcessing() {
       setTotalPages,
       clearLogs,
       fetchAllPages,
+      watchProgress,
       setCurrentPage,
       setSelectedIndex,
       setActiveJobId,
@@ -341,53 +375,7 @@ export function useFileProcessing() {
           } else {
             // Document is processing, open WS progress stream
             setLoadingMessage("AI Analizi yapılıyor...");
-            const socket = RealtimeService.openProgressStream(jobId);
-            socketRef.current = socket;
-
-            socket.onopen = () => {
-              addLog(`Frontend: Connected to progress stream for ${jobId}`, "system");
-            };
-
-            socket.onmessage = (event) => {
-              try {
-                const data = JSON.parse(event.data);
-
-                if (data.event === "page_completed") {
-                  setProcessedPages(data.processed_pages);
-                  setTotalPages(data.total_pages);
-                  setProgress(Math.round((data.processed_pages / data.total_pages) * 100));
-                  addLog(
-                    `Frontend: Page ${data.page_number}/${data.total_pages} processed`,
-                    "system",
-                  );
-
-                  if (data.status === "completed" || data.processed_pages === data.total_pages) {
-                    setProgress(100);
-                    addLog(`Frontend: Job completed`, "system");
-                    socket.close();
-                    socketRef.current = null;
-                    setActiveJobId(null);
-                    setTimeout(() => {
-                      fetchAllPages(jobId);
-                    }, 500);
-                  }
-                } else if (data.event === "page_failed") {
-                  addLog(
-                    `Frontend: Page ${data.page_number} failed: ${data.error}`,
-                    "system",
-                  );
-                }
-              } catch (e) {
-                console.error("WS Parse Error", e);
-              }
-            };
-
-            socket.onerror = (error) => {
-              console.error("WS Error", error);
-              addLog(`Frontend: WebSocket error`, "system");
-              socketRef.current = null;
-              setActiveJobId(null);
-            };
+            watchProgress(jobId, 0);
           }
         }
       } catch (err) {
@@ -409,6 +397,7 @@ export function useFileProcessing() {
       setProcessedPages,
       setTotalPages,
       fetchAllPages,
+      watchProgress,
       setCurrentPage,
       setSelectedIndex,
       setActiveJobId,
