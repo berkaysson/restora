@@ -165,8 +165,12 @@ export function useFileProcessing() {
   /**
    * Bir işin ilerleme akışını dinler; iş bitince tüm sayfaları yükler.
    *
+   * İş, tüm sayfalar bittiğinde (başarılı ya da hatalı) biter. Hatalı sayfa
+   * varsa sağlam sayfalar yine gösterilir ve kullanıcıya bildirilir; belge
+   * listeden yeniden açılınca yalnızca eksik/hatalı sayfalar tekrar işlenir.
+   *
    * Bağlantı açıldıktan sonra belgenin durumu bir kez sorgulanır: sayfalar
-   * bağlantı kurulmadan bitmişse `page_completed` mesajı hiç gelmez ve ekran
+   * bağlantı kurulmadan bitmişse ilerleme mesajı hiç gelmez ve ekran
    * "0 / N"de takılırdı. Sunucu istemciyi bağlantıyı kabul ettiği anda abone
    * yaptığı için, bu sorgudan sonra biten her sayfa akıştan gelir.
    *
@@ -178,23 +182,37 @@ export function useFileProcessing() {
       socketRef.current = socket;
       let finished = false;
 
-      const updateProgress = (processed: number, total: number) => {
+      const updateProgress = (processed: number, failed: number, total: number) => {
         setProcessedPages(processed);
         setTotalPages(total);
-        const work = total > 0 ? Math.round((processed / total) * (100 - baseProgress)) : 0;
+        const done = processed + failed;
+        const work = total > 0 ? Math.round((done / total) * (100 - baseProgress)) : 0;
         setProgress(baseProgress + work);
       };
 
-      const finish = () => {
+      const isDone = (status: string, processed: number, failed: number, total: number) =>
+        status === "completed" || status === "failed" || processed + failed >= total;
+
+      const finish = (failed: number) => {
         if (finished) return;
         finished = true;
         setProgress(100);
-        addLog(`Frontend: Job ${jobId} completed`, "system");
+        addLog(
+          failed > 0
+            ? `Frontend: Job ${jobId} finished with ${failed} failed page(s)`
+            : `Frontend: Job ${jobId} completed`,
+          "system",
+        );
         socket.close();
         if (socketRef.current === socket) socketRef.current = null;
         setActiveJobId(null);
-        setTimeout(() => {
-          fetchAllPages(jobId);
+        setTimeout(async () => {
+          await fetchAllPages(jobId);
+          if (failed > 0) {
+            alert(
+              `${failed} sayfa işlenemedi. Belgeyi "Dosyalar" listesinden yeniden açarak bu sayfaları tekrar deneyebilirsiniz.`,
+            );
+          }
         }, 500);
       };
 
@@ -203,13 +221,14 @@ export function useFileProcessing() {
         try {
           const { data: doc } = await DocumentsQueryService.getDocument(jobId);
           if (finished) return;
-          updateProgress(doc.processed_pages, doc.total_pages);
-          if (doc.status === "completed" || doc.processed_pages === doc.total_pages) {
+          const failed = (doc.pages ?? []).filter((p) => p.status === "failed").length;
+          updateProgress(doc.processed_pages, failed, doc.total_pages);
+          if (isDone(doc.status, doc.processed_pages, failed, doc.total_pages)) {
             addLog(`Frontend: Job ${jobId} finished before the stream connected`, "system");
-            finish();
+            finish(failed);
           }
         } catch (e) {
-          // Akış yine çalışır; yalnızca kaçmış olabilecek tamamlanma görülemez
+          // Akış yine çalışır; yalnızca kaçmış olabilecek bitiş görülemez
           addLog(`Frontend: Could not check status of job ${jobId}: ${e}`, "frontend");
         }
       };
@@ -217,22 +236,25 @@ export function useFileProcessing() {
       socket.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
+          if (data.event !== "page_completed" && data.event !== "page_failed") return;
+
+          const failed: number = data.failed_pages ?? 0;
+          updateProgress(data.processed_pages, failed, data.total_pages);
 
           if (data.event === "page_completed") {
-            updateProgress(data.processed_pages, data.total_pages);
             addLog(
               `Frontend: Page ${data.page_number}/${data.total_pages} processed`,
               "system",
             );
-
-            if (data.status === "completed" || data.processed_pages === data.total_pages) {
-              finish();
-            }
-          } else if (data.event === "page_failed") {
+          } else {
             addLog(
               `Frontend: Page ${data.page_number} failed: ${data.error}`,
               "system",
             );
+          }
+
+          if (isDone(data.status, data.processed_pages, failed, data.total_pages)) {
+            finish(failed);
           }
         } catch (e) {
           console.error("WS Parse Error", e);
