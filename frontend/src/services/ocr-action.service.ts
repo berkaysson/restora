@@ -17,6 +17,8 @@ export class OcrActionService extends BaseService {
     config?: AxiosRequestConfig,
   ): Promise<AxiosResponse<DocumentDTO>> {
     return this.post<DocumentDTO>(ENDPOINTS.OCR.UPLOAD, data, {
+      // Büyük PDF'lerin yüklemesi istemcinin genel 60 sn zaman aşımını aşabilir
+      timeout: 0,
       ...config,
       headers: {
         "Content-Type": "multipart/form-data",
@@ -61,5 +63,16 @@ export class OcrActionService extends BaseService {
       undefined,
       config,
     );
+  }
+
+  /**
+   * Cancel a document that is being processed (the backend also deletes it)
+   * @param jobId The job identifier
+   */
+  public static async cancelDocument(
+    jobId: string,
+    config?: AxiosRequestConfig,
+  ): Promise<AxiosResponse<unknown>> {
+    return this.post<unknown>(ENDPOINTS.OCR.CANCEL(jobId), undefined, config);
   }
 }
