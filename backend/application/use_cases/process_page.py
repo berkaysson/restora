@@ -27,7 +27,7 @@ class ProcessPageUseCase:
           - repository.get_summary()                → doküman satırı (sayfasız)
           - repository.get_page()                   → sadece bu sayfa
           - repository.save_page(page)              → sadece bu sayfa
-          - repository.count_completed_pages()      → tek COUNT sorgusu
+          - repository.count_finished_pages()       → tek COUNT sorgusu (tamamlanan + hatalı)
           - repository.update_document_progress()   → sadece sayaç
         Sayfa başına maliyet doküman boyutundan bağımsızdır (eskiden get_by_id ile
         her sayfada tüm sayfaların layout JSON'u 3 kez okunuyordu).
@@ -156,30 +156,10 @@ class ProcessPageUseCase:
             page.mark_as_completed(relative_image_path, ocr_result, layout_data)
             self.repository.save_page(page)
 
-            # Fetch a fresh document state to calculate actual progress (prevents lost update concurrency issues)
-            fresh_doc = self.repository.get_summary(job_id)
-            if fresh_doc:
-                completed_count = self.repository.count_completed_pages(job_id)
-
-                if completed_count >= fresh_doc.total_pages:
-                    new_status = DocumentStatus.COMPLETED
-                    await self.logger.log(f"ProcessPage: Job {job_id} fully completed!", "backend")
-                else:
-                    new_status = fresh_doc.status
-
-                self.repository.update_document_progress(
-                    job_id, completed_count, new_status
-                )
-
-                # WebSocket Bildirimi: Tamamlandı
-                if self.notification_service:
-                    await self.notification_service.broadcast(job_id, {
-                        "event": "page_completed",
-                        "page_number": page_number,
-                        "processed_pages": completed_count,
-                        "total_pages": fresh_doc.total_pages,
-                        "status": new_status.value
-                    })
+            await self._update_document_progress(job_id, {
+                "event": "page_completed",
+                "page_number": page_number,
+            })
 
             await self.logger.log(
                 f"ProcessPage: Page {page_number} completed in {processing_time:.2f}s", "backend"
@@ -189,14 +169,55 @@ class ProcessPageUseCase:
             await self.logger.log(
                 f"ProcessPage Error: Page {page_number} of job {job_id} failed: {e}", "backend"
             )
+            # Doküman OCR sırasında silindiyse yazacak yer yok
+            if not self.repository.get_summary(job_id):
+                return
+
             page.mark_as_failed(str(e))
             # Hata durumunda da sadece bu sayfayı güncelle (1 sorgu)
             self.repository.save_page(page)
 
-            # WebSocket Bildirimi: Hata
-            if self.notification_service:
-                await self.notification_service.broadcast(job_id, {
-                    "event": "page_failed",
-                    "page_number": page_number,
-                    "error": str(e)
-                })
+            # Hatalı sayfa da "bitmiş" sayılır; son sayfaysa doküman burada kapanır
+            await self._update_document_progress(job_id, {
+                "event": "page_failed",
+                "page_number": page_number,
+                "error": str(e),
+            })
+
+    async def _update_document_progress(self, job_id: str, event: dict) -> None:
+        """Doküman sayaçlarını günceller ve olayı ilerleme bilgisiyle yayınlar.
+
+        Tüm sayfalar bittiğinde (başarılı ya da hatalı) doküman da biter: hiç
+        hatalı sayfa yoksa COMPLETED, en az biri hatalıysa FAILED. FAILED bir
+        doküman yeniden açıldığında yalnızca eksik/hatalı sayfalar tekrar işlenir.
+        """
+        # Güncel doküman durumu (eşzamanlı worker'larla kayıp güncellemeyi önler)
+        fresh_doc = self.repository.get_summary(job_id)
+        if not fresh_doc:
+            return
+
+        completed_count, failed_count = self.repository.count_finished_pages(job_id)
+
+        if completed_count + failed_count >= fresh_doc.total_pages:
+            if failed_count:
+                new_status = DocumentStatus.FAILED
+                await self.logger.log(
+                    f"ProcessPage: Job {job_id} finished with {failed_count} failed page(s).",
+                    "backend",
+                )
+            else:
+                new_status = DocumentStatus.COMPLETED
+                await self.logger.log(f"ProcessPage: Job {job_id} fully completed!", "backend")
+        else:
+            new_status = fresh_doc.status
+
+        self.repository.update_document_progress(job_id, completed_count, new_status)
+
+        if self.notification_service:
+            await self.notification_service.broadcast(job_id, {
+                **event,
+                "processed_pages": completed_count,
+                "failed_pages": failed_count,
+                "total_pages": fresh_doc.total_pages,
+                "status": new_status.value,
+            })

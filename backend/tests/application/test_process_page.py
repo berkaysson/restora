@@ -185,7 +185,7 @@ def test_repository_access_pattern_per_page(
         "get_summary",
         "save_page",
         "get_summary",
-        "count_completed_pages",
+        "count_finished_pages",
         "update_document_progress",
     ]
 
@@ -233,3 +233,80 @@ def test_measured_processing_time_is_saved_to_db_and_json(
     data = json.loads(Path(storage.get_page_ocr_path(document.id, 1)).read_text(encoding="utf-8"))
     assert saved_time >= 0.02
     assert saved_time == data["processing_time"]
+
+
+# Hatalı sayfalar dokümanı da bitirir -----------------------------------------
+
+
+def test_single_failed_page_finishes_document_as_failed(
+    repository, storage, notifications, png_bytes
+):
+    """Eskiden doküman sonsuza dek 'işleniyor'da kalıyor, frontend de bekliyordu."""
+    document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
+    engine = FakeOCREngine(error=RuntimeError("CUDA out of memory"))
+
+    _run(repository, storage, engine, notifications, document, 1)
+
+    saved = repository.get_summary(document.id)
+    assert saved.status == DocumentStatus.FAILED
+    assert saved.processed_pages == 0
+    event = notifications.messages[-1][1]
+    assert event["event"] == "page_failed"
+    assert event["error"] == "CUDA out of memory"
+    assert (event["processed_pages"], event["failed_pages"], event["total_pages"]) == (0, 1, 1)
+    assert event["status"] == "failed"
+
+
+def test_mixed_results_finish_as_failed_with_completed_count(
+    repository, storage, ocr_engine, notifications, pdf_bytes
+):
+    document = _seed(repository, storage, "kitap.pdf", pdf_bytes, total_pages=2)
+
+    _run(repository, storage, ocr_engine, notifications, document, 1)
+    _run(repository, storage, FakeOCREngine(error=RuntimeError("bozuk")), notifications, document, 2)
+
+    saved = repository.get_summary(document.id)
+    assert saved.status == DocumentStatus.FAILED
+    assert saved.processed_pages == 1
+    assert notifications.messages[-1][1]["status"] == "failed"
+
+
+def test_failed_page_before_others_does_not_finish_document(
+    repository, storage, notifications, pdf_bytes
+):
+    document = _seed(repository, storage, "kitap.pdf", pdf_bytes, total_pages=3)
+
+    _run(repository, storage, FakeOCREngine(error=RuntimeError("bozuk")), notifications, document, 1)
+
+    saved = repository.get_summary(document.id)
+    assert saved.status == DocumentStatus.PENDING
+    event = notifications.messages[-1][1]
+    assert (event["processed_pages"], event["failed_pages"]) == (0, 1)
+    assert event["status"] == "pending"
+
+
+def test_completed_event_reports_failed_count(
+    repository, storage, ocr_engine, notifications, pdf_bytes
+):
+    document = _seed(repository, storage, "kitap.pdf", pdf_bytes, total_pages=2)
+
+    _run(repository, storage, FakeOCREngine(error=RuntimeError("bozuk")), notifications, document, 1)
+    _run(repository, storage, ocr_engine, notifications, document, 2)
+
+    event = notifications.messages[-1][1]
+    assert event["event"] == "page_completed"
+    assert (event["processed_pages"], event["failed_pages"], event["status"]) == (1, 1, "failed")
+
+
+def test_failure_after_document_deleted_is_ignored(repository, storage, notifications, png_bytes):
+    document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
+
+    async def delete_then_fail(_):
+        repository.delete(document.id)
+
+    engine = FakeOCREngine(error=RuntimeError("bozuk"), before_return=delete_then_fail)
+
+    _run(repository, storage, engine, notifications, document, 1)
+
+    assert repository.get_by_id(document.id) is None
+    assert notifications.events() == ["page_started"]

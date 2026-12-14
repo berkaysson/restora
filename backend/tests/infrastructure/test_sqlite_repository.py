@@ -225,3 +225,15 @@ def test_list_unfinished_pages_empty_when_all_done(repo):
     repo.save(document)
 
     assert repo.list_unfinished_pages() == []
+
+
+def test_count_finished_pages_counts_completed_and_failed(repo):
+    repo.save(_document("a", pages=4))
+    repo.save_page(_completed_page("a", 1))
+    repo.save_page(_completed_page("a", 3))
+    failed = Page(document_id="a", page_number=2)
+    failed.mark_as_failed("hata")
+    repo.save_page(failed)
+
+    assert repo.count_finished_pages("a") == (2, 1)
+    assert repo.count_finished_pages("yok") == (0, 0)
