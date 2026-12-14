@@ -40,7 +40,7 @@ Bu yüzden sıra şöyle: **ölç → Python'da düzelt → worker'ı ayır → 
 | E7 | SQLite WAL modu kapalı; her işlemde yeni bağlantı açılıyor | `database.py` | Eş zamanlı okuma/yazma yavaş |
 | E8 | Kuyruk yalnızca bellekte | `async_processing_queue.py` | ✅ Düzeltildi (7. adım): açılışta `RecoverUnfinishedPagesUseCase` yarım kalan sayfaları yeniden kuyruğa alıyor |
 | E9 | Confidence sabit `0.95` | `infrastructure/ocr/surya_ocr_engine.py:26` | ✅ Düzeltildi (8. adım): sayfa confidence'ı = satır ortalaması; `processing_time` da ölçülen süre |
-| E10 | Frontend servis katmanını atlıyor; `localhost:8000` 4 dosyada doğrudan yazılmış | `FileList.tsx`, `useFileProcessing.ts`, `ImagePreview.tsx`, `LogContext.tsx` | Tauri'ye geçişte her biri ayrıca değiştirilmek zorunda |
+| E10 | Frontend servis katmanını atlıyor; `localhost:8000` 5 dosyada doğrudan yazılmış | `FileList.tsx`, `useFileProcessing.ts`, `ImagePreview.tsx`, `LogContext.tsx`, `usePdfExport.ts` | ✅ Düzeltildi (Aşama 1 sırasında öne alındı): bileşenler yalnızca `services/` kullanıyor; adres yalnızca `api/client.ts`'te |
 | E11 | ~~Hiç test yok~~ → Aşama 0'da kapatıldı | `backend/tests/` | — |
 | E12 | `PRAGMA foreign_keys` kapalı; `ON DELETE CASCADE` çalışmıyor | `database.py` | Silinen dokümanların sayfa satırları DB'de kalıyor (xfail testi var) |
 | E13 | `cancel_job` başka işlere ait sayfaları kuyruğa geri koyarken bitmemiş iş sayacını şişiriyor | `async_processing_queue.py` | ✅ Düzeltildi: alınan her öğe için `task_done`; sayaç tutarlı, `queue.join()` dönüyor |
@@ -140,7 +140,7 @@ Kalanlar (sırayla):
 ### Aşama 3: Tauri kabuğu ve tek kurulum dosyası
 **Amaç:** Kullanıcıya `RestoraSetup.exe` vermek. Backend henüz Python.
 
-- [ ] **E10:** Frontend'deki tüm HTTP/WS çağrıları `services/` ve tek bir `transport` modülüne toplanır. `BASE_URL` yalnızca orada okunur.
+- [x] **E10** (öne alındı, `fe3497f` + sonraki commit): ayrı bir `transport` modülü yerine mevcut katmanlar kullanıldı (kullanıcı kararı: "api ve services yeter"). `BASE_URL` yalnızca `api/client.ts`'te okunuyor (`toWebSocketUrl`, `toAssetUrl`); WebSocket'ler `RealtimeService`, resim adresleri `DocumentsQueryService.pageImageUrl`, iptal `OcrActionService.cancelDocument`. Kullanılmayan `LEGACY` adresleri ve `DocumentService` silindi. Tauri'de değişecek tek yer `api/client.ts`.
 - [ ] Monorepo düzeni: `frontend/` → `apps/frontend/`; `apps/desktop/` (Tauri 2, `src-tauri`).
 - [ ] FastAPI backend PyInstaller ile `restora-api.exe` olur ve Tauri **sidecar** olarak çalışır. Port dinamik seçilir, frontend'e Tauri komutuyla iletilir.
 - [ ] Surya worker ayrı bir sidecar olur (`surya-worker.exe`). Backend onu Tauri'nin verdiği yoldan başlatır.
@@ -204,7 +204,7 @@ Sunum katmanı geçişi:
 ## 5. Hemen sonraki adım
 
 1. GPU'lu makinede Surya baseline'ı (`benchmarks/BASELINE.md` §2). Aşama 1'in son adımı (10. adım, E5) ve "bitti sayılır" ölçümü bunu bekliyor.
-2. Baseline beklenirken Aşama 1'e bağlı olmayan işler öne alınabilir (ör. Aşama 3'teki E10: frontend HTTP/WS çağrılarını tek `transport` modülüne toplamak).
+2. E10 öne alınarak bitirildi. Ölçüm sırasında görülen mevcut bir sorun: frontend ilerleme WebSocket'ine yükleme cevabından sonra bağlanıyor; sayfa o arada biterse `page_completed` kaçırılıyor ve ekran "0 / N"de takılıyor (gerçek OCR'da sayfa saniyeler sürdüğü için nadir; tek sayfalı ve hızlı işlerde olası).
 
 Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok).
 Testler: `backend\venv\Scripts\python.exe -m pytest` (backend/ içinden). Benchmark örnekleri:

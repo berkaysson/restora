@@ -9,21 +9,21 @@
  */
 
 import { useCallback, useEffect, useState, useRef } from "react";
-import axios from "axios";
 import { useLayout } from "../context/LayoutContext";
 import { useAnalysis } from "../context/AnalysisContext";
 import { useLogs } from "../context/LogContext";
 import { fixTurkishHyphens } from "../utils/textUtils";
 import type { PageData } from "../types";
-
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+import { DocumentsQueryService } from "../services/documents-query.service";
+import { OcrActionService } from "../services/ocr-action.service";
+import { RealtimeService } from "../services/realtime.service";
 
 /**
  * Hook for handling file uploads and OCR processing.
  *
  * Manages the complete file processing lifecycle including:
  * - File upload with progress tracking
- * - Backend communication via axios
+ * - Backend communication via the services layer
  * - Response parsing and state updates
  * - Error handling and user feedback
  *
@@ -64,9 +64,7 @@ export function useFileProcessing() {
     async (jobId: string) => {
       try {
         setLoadingMessage("Tüm sayfalar indiriliyor...");
-        const res = await axios.get(
-          `${BASE_URL}/api/v2/documents/${jobId}/pages`,
-        );
+        const res = await DocumentsQueryService.listPages(jobId);
         const pages = res.data;
 
         // Parse layout and fix text for all pages
@@ -188,9 +186,9 @@ export function useFileProcessing() {
       setSelectedIndex(null);
 
       try {
-        addLog(`Frontend: Sending POST /api/v2/ocr/upload request...`, "frontend");
+        addLog(`Frontend: Sending upload request...`, "frontend");
         
-        const res = await axios.post(`${BASE_URL}/api/v2/ocr/upload`, formData, {
+        const res = await OcrActionService.uploadDocument(formData, {
           onUploadProgress: (progressEvent) => {
             const total = progressEvent.total || 1;
             const percentCompleted = Math.round(
@@ -221,8 +219,7 @@ export function useFileProcessing() {
           setLoadingMessage("AI Analizi yapılıyor...");
           
           // Connect to progress WS
-          const wsUrl = `${BASE_URL.replace(/^http/, "ws")}/api/v2/ws/progress/${jobId}`;
-          const socket = new WebSocket(wsUrl);
+          const socket = RealtimeService.openProgressStream(jobId);
           socketRef.current = socket;
 
           socket.onopen = () => {
@@ -322,9 +319,7 @@ export function useFileProcessing() {
 
       try {
         // 1. Get current document status
-        const statusRes = await axios.get(
-          `${BASE_URL}/api/v2/documents/${jobId}`,
-        );
+        const statusRes = await DocumentsQueryService.getDocument(jobId);
         const doc = statusRes.data;
 
         setProcessedPages(doc.processed_pages);
@@ -337,9 +332,7 @@ export function useFileProcessing() {
         } else {
           setActiveJobId(jobId);
           // If not completed, trigger reprocessing and listen via WebSocket progress
-          const reprocessRes = await axios.post(
-            `${BASE_URL}/api/v2/ocr/process-existing/${jobId}`,
-          );
+          const reprocessRes = await OcrActionService.reprocessDocument(jobId);
           
           if (reprocessRes.data.status === "completed") {
             await fetchAllPages(jobId);
@@ -348,8 +341,7 @@ export function useFileProcessing() {
           } else {
             // Document is processing, open WS progress stream
             setLoadingMessage("AI Analizi yapılıyor...");
-            const wsUrl = `${BASE_URL.replace(/^http/, "ws")}/api/v2/ws/progress/${jobId}`;
-            const socket = new WebSocket(wsUrl);
+            const socket = RealtimeService.openProgressStream(jobId);
             socketRef.current = socket;
 
             socket.onopen = () => {
@@ -429,7 +421,7 @@ export function useFileProcessing() {
       setLoadingMessage("İşlem iptal ediliyor...");
       addLog(`Frontend: Cancelling job ${activeJobId}...`, "frontend");
       
-      await axios.post(`${BASE_URL}/api/v2/ocr/cancel/${activeJobId}`);
+      await OcrActionService.cancelDocument(activeJobId);
       
       if (socketRef.current) {
         socketRef.current.close();

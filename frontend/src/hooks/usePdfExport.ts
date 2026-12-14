@@ -19,8 +19,7 @@ import {
   calculateTextLayout,
   calculateMedianLineHeight,
 } from "./useTextLayout";
-
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+import { DocumentsQueryService } from "../services/documents-query.service";
 
 /**
  * Hook for exporting OCR results as searchable PDF documents.
@@ -94,7 +93,7 @@ export function usePdfExport() {
 
       // 2. Secondary: Load image to get dimensions
       if (pageData.clean_image) {
-        const imgUrl = `${BASE_URL}/${pageData.clean_image}`;
+        const imgUrl = DocumentsQueryService.pageImageUrl(pageData.clean_image);
         try {
           return await new Promise((resolve, reject) => {
             const img = new Image();
