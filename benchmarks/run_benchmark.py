@@ -245,6 +245,7 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
         "get_page",
         "save_page",
         "count_completed_pages",
+        "count_finished_pages",
         "update_document_progress",
     ):
         if hasattr(repository, method):  # eski commit'lerle A/B için
