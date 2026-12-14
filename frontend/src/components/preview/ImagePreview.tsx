@@ -4,8 +4,7 @@ import { ZoomController } from "../common/ZoomController";
 
 import type { TextLine, LayoutBlock } from "../../types";
 import { useAnalysis } from "../../context/AnalysisContext";
-
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+import { DocumentsQueryService } from "../../services/documents-query.service";
 
 export const ImagePreview: React.FC = () => {
   const { data, highlightIndex, setHighlightIndex, highlightedBlockIndex, setHighlightedBlockIndex, hiddenLabels } =
@@ -191,7 +190,7 @@ export const ImagePreview: React.FC = () => {
               }}
             >
               <img
-                src={`${BASE_URL}/${data.clean_image}`}
+                src={DocumentsQueryService.pageImageUrl(data.clean_image)}
                 alt="Scan"
                 className="block max-w-none hover:cursor-crosshair"
                 onLoad={onImageLoad}

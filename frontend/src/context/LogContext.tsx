@@ -9,8 +9,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+import { RealtimeService } from "../services/realtime.service";
 
 /** Source of a log entry */
 export type LogSource = "frontend" | "backend" | "system";
@@ -59,7 +58,7 @@ export const useLogs = () => {
 /**
  * Provider component for log state and WebSocket connection.
  *
- * Establishes WebSocket connection to backend at ws://localhost:8000/ws/logs
+ * Opens the backend log WebSocket stream (see RealtimeService.openLogStream)
  * and streams incoming log messages to all consuming components.
  *
  * @param children - Child components to wrap
@@ -80,7 +79,7 @@ export const LogProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     // Connect to WebSocket
-    const socket = new WebSocket(`${BASE_URL.replace(/^http/, "ws")}/api/v2/ws/logs`);
+    const socket = RealtimeService.openLogStream();
 
     socket.onopen = () => {
       addLog("Connected to Backend WebSocket", "system");

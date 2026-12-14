@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
 import { X, Trash2, FileText, Calendar } from "lucide-react";
 
 import type { UploadJob } from "../types";
-
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+import { OcrActionService } from "../services/ocr-action.service";
 
 interface FileListProps {
   isOpen: boolean;
@@ -29,12 +27,12 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
   const fetchFiles = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${BASE_URL}/api/v2/ocr/list-uploads`);
-      const mappedJobs: UploadJob[] = res.data.map((doc: any) => ({
+      const res = await OcrActionService.listUploads();
+      const mappedJobs: UploadJob[] = res.data.map((doc) => ({
         id: doc.id,
         upload_date: new Date(doc.created_at).toLocaleString("tr-TR"),
         original_file: doc.file_path,
-        processed_files: doc.pages?.map((p: any) => p.image_path).filter(Boolean) || [],
+        processed_files: doc.pages?.map((p) => p.image_path).filter((path): path is string => Boolean(path)) || [],
         filename: doc.filename,
         total_pages: doc.total_pages,
         type: doc.total_pages > 1 ? "pdf" : "single_page",
@@ -66,7 +64,7 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
   };
 
   const deleteJobApi = async (jobId: string) => {
-    await axios.delete(`${BASE_URL}/api/v2/ocr/delete-upload/${jobId}`);
+    await OcrActionService.deleteUpload(jobId);
   };
 
   const handleDelete = async (jobId: string) => {
