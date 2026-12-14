@@ -83,6 +83,16 @@ class InMemoryDocumentRepository(IDocumentRepository):
             return 0
         return sum(1 for p in document.pages if p.status == DocumentStatus.COMPLETED)
 
+    def list_unfinished_pages(self) -> List[Tuple[Page, str]]:
+        self.calls.append("list_unfinished_pages")
+        unfinished = (DocumentStatus.PENDING, DocumentStatus.PROCESSING)
+        return [
+            (copy.deepcopy(page), document.file_path)
+            for document in self._documents.values()  # ekleme sırası = oluşturulma sırası
+            for page in sorted(document.pages, key=lambda p: p.page_number)
+            if page.status in unfinished
+        ]
+
     # Test yardımcıları -------------------------------------------------
 
     def set_status(self, job_id: str, status: DocumentStatus) -> None:

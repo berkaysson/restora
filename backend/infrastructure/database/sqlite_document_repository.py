@@ -2,7 +2,7 @@ import json
 import sqlite3
 import threading
 from contextlib import contextmanager
-from typing import Iterator, List, Optional
+from typing import Iterator, List, Optional, Tuple
 from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.interfaces import IDocumentRepository
@@ -165,6 +165,22 @@ class SqliteDocumentRepository(IDocumentRepository):
                 "SELECT COUNT(*) FROM processed_pages WHERE document_id = ? AND status = ?",
                 (job_id, DocumentStatus.COMPLETED.value),
             ).fetchone()[0]
+
+    def list_unfinished_pages(self) -> List[Tuple[Page, str]]:
+        # created_at saniye çözünürlüklü; aynı saniyedeki dokümanlar rowid ile sıralanır.
+        with self._connection() as conn:
+            rows = conn.execute(
+                """SELECT p.*, d.file_path AS document_file_path
+                   FROM processed_pages p
+                   JOIN documents d ON d.id = p.document_id
+                   WHERE p.status IN (?, ?)
+                   ORDER BY d.created_at, d.rowid, p.page_number""",
+                (DocumentStatus.PENDING.value, DocumentStatus.PROCESSING.value),
+            ).fetchall()
+            return [
+                (DatabaseMapper.to_page_entity(row), row["document_file_path"])
+                for row in rows
+            ]
 
     def update_document_progress(self, job_id: str, processed_pages: int, status) -> None:
         """

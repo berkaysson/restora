@@ -189,3 +189,39 @@ def test_save_page_for_deleted_document_is_rejected(repo):
 
     with pytest.raises(sqlite3.IntegrityError):
         repo.save_page(_completed_page())
+
+
+def test_list_unfinished_pages_returns_pending_and_processing_with_file_path(repo):
+    document = _document(pages=4)
+    document.pages[0] = _completed_page()
+    document.pages[1].mark_as_processing()
+    document.pages[3].mark_as_failed("hata")
+    repo.save(document)
+
+    unfinished = repo.list_unfinished_pages()
+
+    assert [(p.page_number, p.status) for p, _ in unfinished] == [
+        (2, DocumentStatus.PROCESSING),
+        (3, DocumentStatus.PENDING),
+    ]
+    assert all(path == "/x/kitap.pdf" for _, path in unfinished)
+
+
+def test_list_unfinished_pages_orders_by_document_creation_then_page(repo):
+    # Aynı saniyede oluşturulan dokümanlar ekleme sırasını korumalı
+    repo.save(_document("z-first", pages=2))
+    repo.save(_document("a-second", pages=1))
+
+    unfinished = repo.list_unfinished_pages()
+
+    assert [(p.document_id, p.page_number) for p, _ in unfinished] == [
+        ("z-first", 1), ("z-first", 2), ("a-second", 1),
+    ]
+
+
+def test_list_unfinished_pages_empty_when_all_done(repo):
+    document = _document(pages=1)
+    document.pages[0] = _completed_page()
+    repo.save(document)
+
+    assert repo.list_unfinished_pages() == []

@@ -53,6 +53,15 @@ class IDocumentRepository(ABC):
         """Dokümanın COMPLETED durumundaki sayfa sayısını döner."""
         pass
 
+    @abstractmethod
+    def list_unfinished_pages(self) -> List[Tuple[Page, str]]:
+        """PENDING veya PROCESSING durumundaki tüm sayfaları (sayfa, kaynak dosya yolu) olarak döner.
+
+        Sıra: dokümanın oluşturulma zamanı, sonra sayfa numarası. Açılışta yarım
+        kalan işleri yeniden kuyruğa almak için kullanılır.
+        """
+        pass
+
 class IFileStorage(ABC):
     @abstractmethod
     def save_file(self, job_id: str, filename: str, content: bytes) -> str:
