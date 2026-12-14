@@ -45,7 +45,7 @@ Bu yüzden sıra şöyle: **ölç → Python'da düzelt → worker'ı ayır → 
 | E12 | `PRAGMA foreign_keys` kapalı; `ON DELETE CASCADE` çalışmıyor | `database.py` | Silinen dokümanların sayfa satırları DB'de kalıyor (xfail testi var) |
 | E13 | `cancel_job` başka işlere ait sayfaları kuyruğa geri koyarken bitmemiş iş sayacını şişiriyor | `async_processing_queue.py` | ✅ Düzeltildi: alınan her öğe için `task_done`; sayaç tutarlı, `queue.join()` dönüyor |
 | E14 | SQLite çağrıları async kod içinde senkron çalışıyor | Repository + use case'ler | Event loop bloklanıyor; 200 sayfada hız 459 → 318 sayfa/dk |
-| E15 | `_group_lines_into_blocks` çıktısı kaydedilmeden atılıyor; frontend'deki `SectionView` hiçbir yerde kullanılmıyor | `surya_ocr_engine.py`, `SectionView.tsx` | Ölü hesaplama; Rust'a taşınmasına gerek yok |
+| E15 | `_group_lines_into_blocks` çıktısı kaydedilmeden atılıyor; frontend'deki `SectionView` hiçbir yerde kullanılmıyor | `surya_ocr_engine.py`, `SectionView.tsx` | ✅ Karar (9. adım): olduğu gibi kalıyor; kod silinmiyor, arayüz değişmiyor. Rust'a taşınmaz |
 | E16 | PDFium thread-safe değil; iki worker aynı anda rasterize edince sayfalar "Data format error" ile düşüyor | `engine/preprocessor.py` | ✅ Düzeltildi (`fca4be3`): süreç genelinde `PDFIUM_LOCK` |
 
 ---
@@ -114,13 +114,14 @@ Tamamlananlar:
 - [x] **6. E1–E3** `IPageRasterizer` + `PdfiumRasterizer` (`PDFIUM_LOCK` taşındı), `IFileStorage.get_page_image_path`, `isinstance` kalktı, `ILogger` use case'lere enjekte ediliyor; `application/` yalnızca `domain`'e bağımlı (katman testi). Hız farkı yok (A/B).
 - [x] **7. E8** Açılışta `RecoverUnfinishedPagesUseCase`: `PENDING`/`PROCESSING` sayfalar (`list_unfinished_pages`, tek sorgu) belge ve sayfa sırasıyla yeniden kuyruğa alınıyor; `PROCESSING` → `PENDING`; kaynak dosyası silinmişse sayfa `FAILED`. `init_db` artık kuyruktan önce çalışıyor. 1154 test geçiyor.
 - [x] **8. E9** Sayfa confidence'ı satır confidence'larının ortalaması (`average_line_confidence`; satırsız sayfa 0.0). `processing_time` artık ölçülen süre (eskiden DB'de 0). Reprocess eski JSON'lardaki 0.95'e güvenmeyip satırlardan hesaplıyor. `scripts/backfill_page_metrics.py` gerçek DB'deki 522 sayfayı düzeltti (yedek: `backend/restora-before-e9.db.bak`): 487'si ≥ 0.95, 13'ü < 0.80, 12'si satırsız. 1164 test geçiyor.
+- [x] **9. E15** Kullanıcı kararı: gruplama kodu ve `SectionView` olduğu gibi kalıyor (silinmiyor, arayüze bağlanmıyor). Kod değişikliği yok. Aşama 4'te `restora-layout` gruplamayı taşımaz.
+- [x] `backend/restora.db` git takibinden çıkarıldı ve `.gitignore`'a eklendi (`a115197`); eski commit'lerde hâlâ duruyor.
 
 Plandan çıkarılanlar (gerekçeli):
 - ~~**4b.** Repository arayüzünü async yapmak~~ — 4a'dan sonra 200 sayfada toplam DB süresi 0.3 s (sayfa başına ~1.5 ms); event loop blokajı pratikte kalmadı. Async repository Aşama 4'te SQLx ile doğal olarak gelecek.
 - ~~PDFium kilidini daraltmak (PNG yazmayı kilit dışına almak)~~ — maliyet yalnızca OCR'sız benchmark'ta görünüyor; gerçek kullanımda OCR sayfa başına saniyeler sürüyor ve zaten `_ocr_lock` ile seri.
 
 Kalanlar (sırayla):
-- [ ] **9. E15:** Gruplanmış bloklar için **kullanıcı kararı**: ya kaydedilip `SectionView` bağlanır ya da ikisi de silinir.
 - [ ] **10. E5:** Tek GPU worker + Surya'ya batch. **GPU baseline'ı gerektirir.**
 
 **Bitti sayılır:** Testler geçiyor; 20 ve 200 sayfalık benchmark'ta toplam süre ve en yüksek VRAM, baseline'la yan yana raporlanmış. Hedef ≥ %30 hızlanma; tutmazsa nedeni yazılır.
@@ -162,7 +163,7 @@ Cargo workspace (`Cargo.toml` kökte), crate'ler şu sırayla:
 | 4 | `restora-ipc` + `restora-ocr` | `WorkerOcrEngine` | Aynı `contracts/` sözleşmesi; worker değişmez |
 | 5 | `restora-scheduler` | `infrastructure/queue/` | Tokio; sınırlı kuyruk, batching, iptal (`CancellationToken`) |
 | 6 | `restora-application` | `application/use_cases/` | Use case'ler birebir |
-| 7 | `restora-layout` | `engine/ocr.py` → satır/blok eşleştirmesi (ve E15 kararına göre gruplama) | Aşama 0'daki golden JSON'larla doğrulanır |
+| 7 | `restora-layout` | `engine/ocr.py` → satır/blok eşleştirmesi (gruplama taşınmaz, bkz. E15 kararı) | Aşama 0'daki golden JSON'larla doğrulanır |
 | 8 | `restora-pdf` | `engine/preprocessor.py` | `pdfium-render`; rasterize Rayon ile paralel |
 
 Sunum katmanı geçişi:
@@ -202,8 +203,8 @@ Sunum katmanı geçişi:
 
 ## 5. Hemen sonraki adım
 
-1. Aşama 1'in **9. adımı (E15)**: gruplanmış bloklar için kullanıcı kararı (kaydedip `SectionView`'a bağlamak ya da ikisini de silmek).
-2. Paralelde: GPU'lu makinede Surya baseline'ı (`benchmarks/BASELINE.md` §2). 10. adım (E5) bunu bekliyor.
+1. GPU'lu makinede Surya baseline'ı (`benchmarks/BASELINE.md` §2). Aşama 1'in son adımı (10. adım, E5) ve "bitti sayılır" ölçümü bunu bekliyor.
+2. Baseline beklenirken Aşama 1'e bağlı olmayan işler öne alınabilir (ör. Aşama 3'teki E10: frontend HTTP/WS çağrılarını tek `transport` modülüne toplamak).
 
 Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok).
 Testler: `backend\venv\Scripts\python.exe -m pytest` (backend/ içinden). Benchmark örnekleri:
