@@ -133,7 +133,7 @@ Kalanlar (sırayla):
 
 Alt adımlar (her biri ayrı commit; dosya taşıma worker süreciyle birlikte yapılır, geçici `sys.path` hilesi olmasın diye):
 - [x] **2.1** Modeller import anında değil, `engine.models.load_models()` ile yüklenir (idempotent, `bool` döner). `engine` import'u torch/Surya/transformers yüklemiyor (testle korunuyor, GPU venv'inde de). FastAPI açılışta modelleri `asyncio.to_thread` ile kuyruktan önce yüklüyor; benchmark açıkça çağırıp süresini ölçüyor. `conftest.py`, golden yakalama aracı ve benchmark'taki `engine.models` stub'ları kalktı. 1190 test.
-- [ ] **2.2** `engine/` → `workers/surya/` (kendi `requirements.txt`); backend bağımlılıkları (`logger`, `infrastructure.pdf`) kesilir; stdin/stdout JSON-RPC giriş noktası + `contracts/ocr-worker.v1.json`. `initialize` komutu `load_models()` çağırır.
+- [x] **2.2** `engine/` → `workers/surya/restora_surya/` (`gpu_env`, `batcher`, `models`, `ocr`; loglar stdlib `logging` ile stderr'e). `engine/core.py` ve `preprocessor.py` silindi: `ProcessPageUseCase` PDF'i zaten rasterize ediyor, OCR'a hep görüntü gidiyordu. `python -m restora_surya`: stdin/stdout JSON-RPC 2.0 (`capabilities`, `initialize`, `recognize_batch`, `health`, `shutdown`), istekler eşzamanlı, stdout yalnızca protokol. `contracts/ocr-worker.v1.json` (JSON Schema 2020-12); worker testleri her mesajı şemaya göre doğruluyor. Golden testler ve fixture'lar worker'a taşındı. GPU'da protokol üzerinden uçtan uca doğrulandı (initialize 8 s, gerçek sayfa 48 satır/9 blok, eksik dosya ayrı `error`). Kapanışta stdin okuyucu thread'i yüzünden CPython çöküyordu → `os._exit`. Geçici: backend `SuryaOCREngine` `restora_surya`'yı `sys.path` ile süreç içinde import ediyor; `backend/requirements.txt` worker'ınkini `-r` ile alıyor (2.3'te ikisi de kalkar). OCR logları bu arada arayüze değil stderr'e gidiyor. Testler: backend 118, worker 1096.
 - [ ] **2.3** Backend'de `WorkerOcrEngine`.
 - [ ] **2.4** `capabilities()`.
 
@@ -214,10 +214,10 @@ Sunum katmanı geçişi:
 
 ## 5. Hemen sonraki adım
 
-1. Aşama 1 bitti; hız hedefi 10a ile karşılandı: gerçek sayfada 16.9 s → ~4.4 s/sayfa (ısınmış). Aşama 2.1 bitti; sıradaki **2.2** (worker süreci + sözleşme).
+1. Aşama 1 bitti; hız hedefi 10a ile karşılandı: gerçek sayfada 16.9 s → ~4.4 s/sayfa (ısınmış). Aşama 2.1 ve 2.2 bitti; sıradaki **2.3** (`WorkerOcrEngine`: worker'ı alt süreç olarak başlatma, sağlık, yeniden başlatma, iptal; worker stderr'ini logger'a aktarma).
 2. E10 öne alınarak bitirildi. Test sırasında bulunan takılma da düzeltildi: ilerleme akışı bağlanmadan biten işlerde ekran "0 / N"de kalıyordu; artık bağlantı açılınca belge durumu bir kez sorgulanıyor (`useFileProcessing.watchProgress`). Hatalı sayfa da artık belgeyi bitiriyor: tüm sayfalar bitince belge `COMPLETED`, en az biri hatalıysa `FAILED`; frontend sağlam sayfaları gösterip kullanıcıyı uyarıyor, belge listeden yeniden açılınca yalnızca hatalı/eksik sayfalar tekrar işleniyor.
 
-Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok).
+Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok). Testler iki yerden: `backend/` ve `workers/surya/` içinde `..\venv\Scripts\python.exe -m pytest` (worker için `..\..\backend\venv\...`).
 GPU ortamı `backend/venv-gpu` (Python 3.12, ROCm; kurulum `requirements-rocm.txt` başında). Testler iki ortamda da geçiyor.
 Testler: `backend\venv\Scripts\python.exe -m pytest` (backend/ içinden). Benchmark örnekleri:
 `benchmarks/make_sample_pdf.py --pages 20|200`. A/B için önceki commit scratchpad'de `git worktree` ile açılıp

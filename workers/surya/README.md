@@ -1,0 +1,56 @@
+# Restora Surya OCR worker
+
+Runs Surya OCR (detection, recognition, layout) in its own process, so the
+host (today the FastAPI backend, later the Rust core) never loads torch.
+It speaks JSON-RPC 2.0 over stdin/stdout, one JSON object per line, as
+specified in [`contracts/ocr-worker.v1.json`](../../contracts/ocr-worker.v1.json).
+
+> **Transition (Aşama 2.2 → 2.3):** the backend still imports
+> `restora_surya` in-process through `SuryaOCREngine`. Step 2.3 replaces that
+> with a `WorkerOcrEngine` that starts this worker as a child process.
+
+## Layout
+
+| File | Role |
+|---|---|
+| `restora_surya/__main__.py` | Entry point: `python -m restora_surya`. Keeps stdout for the protocol; everything else goes to stderr. |
+| `restora_surya/server.py` | JSON-RPC methods: `capabilities`, `initialize`, `recognize_batch`, `health`, `shutdown`. |
+| `restora_surya/models.py` | Loads the Surya predictors once, on `initialize` (never on import). |
+| `restora_surya/ocr.py` | `run_ocr(image_path)`: Surya inference and the post-processing (line → layout label fusion, block grouping). |
+| `restora_surya/batcher.py` | `GpuBatcher`: the only path to the GPU, one batch at a time. |
+| `restora_surya/gpu_env.py` | Turns on ROCm efficient attention before the first model call. |
+
+## Running
+
+Install torch for your GPU first (AMD/ROCm: see `backend/requirements-rocm.txt`),
+then `pip install -r requirements.txt`. From this folder:
+
+```powershell
+..\..\backend\venv-gpu\Scripts\python.exe -m restora_surya
+```
+
+A session:
+
+```json
+{"jsonrpc": "2.0", "id": 1, "method": "initialize"}
+{"jsonrpc": "2.0", "id": 2, "method": "recognize_batch", "params": {"images": ["C:/.../page_001.png"]}}
+{"jsonrpc": "2.0", "id": 3, "method": "shutdown"}
+```
+
+Requests may overlap; answers come back by `id`. Closing stdin also stops the
+worker. Settings: `RESTORA_OCR_BATCH_SIZE` (default 1, see
+`benchmarks/PROGRESS.md` step 10b) and `TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL`
+(set to 1 unless you set it).
+
+## Tests
+
+Tests need no torch or GPU (models are never loaded):
+
+```powershell
+..\..\backend\venv\Scripts\python.exe -m pytest
+```
+
+They cover the server against the contract, a real child-process session,
+the batcher, and the golden layout cases in `tests/fixtures/`. The 522 local
+cases in `layout_golden_local/` hold book text and stay out of git; rebuild
+them with `tests/tools/capture_layout_golden.py`.

@@ -7,10 +7,10 @@ from infrastructure.ocr.surya_ocr_engine import SuryaOCREngine
 
 
 def _run_with_layout(monkeypatch, layout):
-    async def fake_process_page(image_path):
-        return image_path, "metin", layout
+    async def fake_run_ocr(image_path):
+        return "metin", layout
 
-    monkeypatch.setattr(surya_ocr_engine, "surya_process_page", fake_process_page)
+    monkeypatch.setattr(surya_ocr_engine, "run_ocr", fake_run_ocr)
     return asyncio.run(SuryaOCREngine().process_page("sayfa.png"))
 
 

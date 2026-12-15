@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from engine.ocr import _group_lines_into_blocks
+from restora_surya.ocr import _group_lines_into_blocks
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 CASES = sorted((FIXTURES / "layout_golden").glob("*.json")) + sorted(

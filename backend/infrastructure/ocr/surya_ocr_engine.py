@@ -1,16 +1,26 @@
+import sys
+from pathlib import Path
 from typing import Tuple
+
 from domain.interfaces import IOCREngine
 from domain.value_objects.ocr_result import OCRResult, LayoutData, average_line_confidence
 from infrastructure.exceptions import OCREngineException
 
-# Mevcut engine modülünü import ediyoruz
-from engine.core import process_page as surya_process_page
-from engine.ocr import OCR_BATCH_SIZE
+# Geçici (Aşama 2.2 → 2.3): OCR kodu workers/surya/restora_surya altına taşındı
+# ama backend onu hâlâ kendi sürecinde çalıştırıyor. 2.3'te WorkerOcrEngine
+# worker'ı ayrı süreç olarak başlatınca bu import ve sys.path satırı kalkar.
+_WORKER_DIR = Path(__file__).resolve().parents[3] / "workers" / "surya"
+if str(_WORKER_DIR) not in sys.path:
+    sys.path.insert(0, str(_WORKER_DIR))
+
+from restora_surya import models as surya_models  # noqa: E402
+from restora_surya.ocr import OCR_BATCH_SIZE, run_ocr  # noqa: E402
+
 
 class SuryaOCREngine(IOCREngine):
     """Surya kütüphanesini kullanarak IOCREngine arayüzünü uygular."""
 
-    #: Surya'ya tek seferde verilen sayfa sayısı (bkz. engine.ocr).
+    #: Surya'ya tek seferde verilen sayfa sayısı (bkz. restora_surya.ocr).
     batch_size = OCR_BATCH_SIZE
 
     #: Kuyruğun GPU'yu dolu tutması için gereken eşzamanlı sayfa sayısı: bir batch
@@ -18,14 +28,18 @@ class SuryaOCREngine(IOCREngine):
     #: Batch 1 iken 2 (eski üretim ayarı).
     pipeline_workers = 2 * OCR_BATCH_SIZE
 
+    @staticmethod
+    def load_models() -> bool:
+        """Surya modellerini yükler (bir kez; uzun sürer, thread'de çağrılmalı)."""
+        return surya_models.load_models()
+
     async def process_page(self, image_path: str) -> Tuple[str, OCRResult, LayoutData]:
         """
         Bir sayfayı OCR işleminden geçirir ve Domain nesnelerine dönüştürür.
         """
         try:
-            # Mevcut engine mantığını çağırıyoruz
-            # image_path (yeni path olabilir PDF ise), text, layout (dict) döner
-            processed_image_path, text, layout_dict = await surya_process_page(image_path)
+            # Girdi her zaman sayfa görüntüsü: PDF'i ProcessPageUseCase rasterize ediyor.
+            text, layout_dict = await run_ocr(image_path)
 
             lines = layout_dict.get("text_lines", [])
 
@@ -45,7 +59,7 @@ class SuryaOCREngine(IOCREngine):
                 lines=lines
             )
 
-            return processed_image_path, ocr_result, layout_data
+            return image_path, ocr_result, layout_data
 
         except Exception as e:
             raise OCREngineException(f"OCR processing failed: {str(e)}")

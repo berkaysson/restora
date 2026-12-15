@@ -1,4 +1,4 @@
-from engine.gpu_env import ROCM_EFFICIENT_ATTENTION, configure_gpu_env
+from restora_surya.gpu_env import ROCM_EFFICIENT_ATTENTION, configure_gpu_env
 
 
 def test_enables_rocm_efficient_attention_by_default():

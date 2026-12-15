@@ -1,0 +1,4 @@
+# Worker testleri: torch/Surya gerektirmez (modeller hiç yüklenmez).
+pytest
+pillow
+jsonschema

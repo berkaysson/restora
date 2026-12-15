@@ -1,4 +1,4 @@
-"""`engine.ocr.run_ocr` içindeki Surya sonrası işleme için golden testler.
+"""`restora_surya.ocr.run_ocr` içindeki Surya sonrası işleme için golden testler.
 
 Surya predictor'ları sahte nesnelerle değiştirilir; test edilen şey modelin
 çıktısından sonra çalışan kod:
@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from engine import models, ocr
+from restora_surya import models, ocr
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 LOCAL_CASES = sorted((FIXTURES / "layout_golden_local").glob("*.json"))

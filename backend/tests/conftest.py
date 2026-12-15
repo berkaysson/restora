@@ -1,6 +1,6 @@
 """Ortak test kurulumu.
 
-Surya modelleri yalnızca `engine.models.load_models()` çağrılınca yüklenir; testler
+Surya modelleri yalnızca `SuryaOCREngine.load_models()` çağrılınca yüklenir; testler
 bunu hiç çağırmaz, predictor'lar `None` kalır (gerektiğinde monkeypatch ile sahtesi
 konur). Böylece testler GPU/torch gerektirmez.
 """
