@@ -1,6 +1,6 @@
 # Restora 2.0 Geçiş Planı (Güncel)
 
-> Durum: **Aşama 0 ve 1 tamam · Aşama 2 devam ediyor** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-15
+> Durum: **Aşama 0, 1 ve 2 tamam** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-15
 > Hedef: Tamamen yerel çalışan, tek kurulum dosyasıyla dağıtılan, OCR motoru ve GPU üreticisinden bağımsız bir Windows masaüstü uygulaması.
 
 ## 0. Özet
@@ -128,21 +128,21 @@ Kalanlar (sırayla):
 
 **Bitti sayılır:** Testler geçiyor; 20 sayfalık GPU benchmark'ında toplam süre ve en yüksek VRAM, baseline'la yan yana raporlanmış (200 sayfa yalnızca `--no-ocr`; kullanıcı kararı 2026-12-15: GPU testleri birkaç dakikayı geçmez). Hedef ≥ %30 hızlanma; tutmazsa nedeni yazılır.
 
-### Aşama 2: OCR worker'ın ayrılması — **devam ediyor**
+### Aşama 2: OCR worker'ın ayrılması — **tamam**
 **Amaç:** torch'u FastAPI'den çıkarmak ve OCR motorunu değiştirilebilir yapmak.
 
 Alt adımlar (her biri ayrı commit; dosya taşıma worker süreciyle birlikte yapılır, geçici `sys.path` hilesi olmasın diye):
 - [x] **2.1** Modeller import anında değil, `engine.models.load_models()` ile yüklenir (idempotent, `bool` döner). `engine` import'u torch/Surya/transformers yüklemiyor (testle korunuyor, GPU venv'inde de). FastAPI açılışta modelleri `asyncio.to_thread` ile kuyruktan önce yüklüyor; benchmark açıkça çağırıp süresini ölçüyor. `conftest.py`, golden yakalama aracı ve benchmark'taki `engine.models` stub'ları kalktı. 1190 test.
 - [x] **2.2** `engine/` → `workers/surya/restora_surya/` (`gpu_env`, `batcher`, `models`, `ocr`; loglar stdlib `logging` ile stderr'e). `engine/core.py` ve `preprocessor.py` silindi: `ProcessPageUseCase` PDF'i zaten rasterize ediyor, OCR'a hep görüntü gidiyordu. `python -m restora_surya`: stdin/stdout JSON-RPC 2.0 (`capabilities`, `initialize`, `recognize_batch`, `health`, `shutdown`), istekler eşzamanlı, stdout yalnızca protokol. `contracts/ocr-worker.v1.json` (JSON Schema 2020-12); worker testleri her mesajı şemaya göre doğruluyor. Golden testler ve fixture'lar worker'a taşındı. GPU'da protokol üzerinden uçtan uca doğrulandı (initialize 8 s, gerçek sayfa 48 satır/9 blok, eksik dosya ayrı `error`). Kapanışta stdin okuyucu thread'i yüzünden CPython çöküyordu → `os._exit`. Geçici: backend `SuryaOCREngine` `restora_surya`'yı `sys.path` ile süreç içinde import ediyor; `backend/requirements.txt` worker'ınkini `-r` ile alıyor (2.3'te ikisi de kalkar). OCR logları bu arada arayüze değil stderr'e gidiyor. Testler: backend 118, worker 1096.
 - [x] **2.3** Backend'de `WorkerOcrEngine` (`infrastructure/ocr/worker_ocr_engine.py`): açılışta `python -m restora_surya`'yı alt süreç olarak başlatıp `initialize` gönderir (`RESTORA_OCR_WORKER_PYTHON`, yoksa backend'in Python'u). Her sayfa ayrı `recognize_batch`; borular thread'lerle okunur (her event loop'ta çalışır). Worker çıkarsa bekleyen istekler düşer, sayfa yeni worker'da bir kez yeniden denenir; ikinci çökmede sayfa hata alır. Başlatma 5 dakikada en fazla 4 kez (bozuk kurulum sonsuz döngüye girmesin). Takılma: 30 s'de bir `health`, 60 s cevap yoksa öldürülür. İptal edilen sayfanın yanıtı gelince atılır (protokolde iptal yok, worker o sayfayı bitirir). Worker'ın log kayıtları UI log paneline, ilerleme çubukları ve traceback'ler backend'in stderr'ine. `SuryaOCREngine`, `sys.path` hilesi ve `requirements.txt`'teki `-r` kalktı; backend torch/Surya/`restora_surya` import etmiyor (testle korunuyor). Testler gerçek protokol döngüsünü (`serve()` sahte OCR alabiliyor) alt süreçte çalıştırır: çökme, ikinci çökme, başlatma sınırı, model yükleme hatası, iptal, takılma, kapanış, log aktarımı. Benchmark varsayılanı worker; aşama dökümü için `--in-process`. GPU'da: aynı 4 kitap sayfası worker'la 27.2 s, süreç içi 27.5 s (örnek PDF'te iki mod art arda 51–52 s, fark yok); sayfa okunurken worker öldürüldü → 8.5 s'de yeni worker, sayfa aynı sonuçla (48 satır, 9 blok) bitti; backend öldürülünce worker da kapanıyor. Testler: backend 130, worker 1096.
-- [ ] **2.4** `capabilities()`.
+- [x] **2.4** `IOCREngine.capabilities()` → `OcrCapabilities` (motor, sürüm, `max_batch`, cihaz, diller; `pages_in_flight = 2 × max_batch`). Sözleşmeye `languages` eklendi: Surya 0.17 dil seçimi almıyor, her yazıyı okuyor → `null`. `WorkerOcrEngine` yetenekleri her worker başlangıcında `initialize`'dan sonra soruyor. Açılışta kuyruk genişliği buradan geliyor (`set_task_queue_width`; motor açılamazsa 2); backend artık `RESTORA_OCR_BATCH_SIZE` okumuyor, tek kaynak worker. Benchmark `--concurrency` varsayılanı da motorun bildirdiği. GPU'da: batch 1 → 2 sayfa, batch 2 → 4 sayfa; uygulama açılışı (`TestClient`) gerçek worker'la kuyruğu 4 genişlikte kurdu. Testler: backend 138, worker 1096.
 
 Hedef maddeler:
 - [x] `engine/` → `workers/surya/` (kendi `requirements.txt` dosyasıyla). Modeller import anında değil, `initialize` komutuyla yüklenir.
 - [x] `contracts/ocr-worker.v1.json`: `capabilities`, `initialize`, `recognize_batch`, `shutdown`, `health` mesajları. Görüntü dosya yolu olarak gönderilir; shared memory Aşama 5'e kalır.
 - [x] Taşıma katmanı: stdin/stdout üzerinden satır başına bir JSON-RPC mesajı. Bu basit, platformdan bağımsız ve hata ayıklaması kolay.
 - [x] Backend'de `WorkerOcrEngine(IOCREngine)`: worker'ı başlatır, sağlık kontrolü yapar, çökünce yeniden başlatır, iptalde bekleyen istekleri düşürür.
-- [ ] `IOCREngine`'e `capabilities()` eklenir: desteklenen diller, batch limiti, cihaz bilgisi.
+- [x] `IOCREngine`'e `capabilities()` eklenir: desteklenen diller, batch limiti, cihaz bilgisi.
 
 **Bitti sayılır:** Backend process'i torch yüklemeden açılıyor. Worker öldürülünce iş kaybolmadan yeniden başlıyor. Golden testler aynı çıktıyı veriyor.
 
@@ -214,7 +214,7 @@ Sunum katmanı geçişi:
 
 ## 5. Hemen sonraki adım
 
-1. Aşama 1 bitti; hız hedefi 10a ile karşılandı: gerçek sayfada 16.9 s → ~4.4 s/sayfa (ısınmış). Aşama 2.1, 2.2 ve 2.3 bitti; "bitti sayılır" ölçütlerinin üçü de karşılanıyor (backend torch yüklemiyor, worker öldürülünce iş kaybolmuyor, golden testler aynı). Sıradaki **2.4**: `IOCREngine.capabilities()`; kuyruk genişliği worker'ın bildirdiği batch limitinden gelsin (şimdilik backend `RESTORA_OCR_BATCH_SIZE`'ı kendisi okuyor).
+1. Aşama 1 bitti; hız hedefi 10a ile karşılandı: gerçek sayfada 16.9 s → ~4.4 s/sayfa (ısınmış). Aşama 2 bitti (2.1–2.4); "bitti sayılır" ölçütlerinin üçü de karşılanıyor (backend torch yüklemiyor, worker öldürülünce iş kaybolmuyor, golden testler aynı). Sıradaki **Aşama 3** (Tauri kabuğu ve tek kurulum dosyası).
 2. E10 öne alınarak bitirildi. Test sırasında bulunan takılma da düzeltildi: ilerleme akışı bağlanmadan biten işlerde ekran "0 / N"de kalıyordu; artık bağlantı açılınca belge durumu bir kez sorgulanıyor (`useFileProcessing.watchProgress`). Hatalı sayfa da artık belgeyi bitiriyor: tüm sayfalar bitince belge `COMPLETED`, en az biri hatalıysa `FAILED`; frontend sağlam sayfaları gösterip kullanıcıyı uyarıyor, belge listeden yeniden açılınca yalnızca hatalı/eksik sayfalar tekrar işleniyor.
 
 Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok). Testler iki yerden: `backend/` ve `workers/surya/` içinde `..\venv\Scripts\python.exe -m pytest` (worker için `..\..\backend\venv\...`).

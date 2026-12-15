@@ -3,6 +3,7 @@ from typing import List, Optional, Tuple
 from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.value_objects.document_status import DocumentStatus
+from domain.value_objects.ocr_capabilities import OcrCapabilities
 from domain.value_objects.ocr_result import OCRResult, LayoutData
 
 class IDocumentRepository(ABC):
@@ -105,6 +106,11 @@ class IPageRasterizer(ABC):
 class IOCREngine(ABC):
     @abstractmethod
     async def process_page(self, image_path: str) -> Tuple[str, OCRResult, LayoutData]:
+        pass
+
+    @abstractmethod
+    async def capabilities(self) -> OcrCapabilities:
+        """Engine name and version, batch limit, device and languages."""
         pass
 
 class ITaskQueue(ABC):

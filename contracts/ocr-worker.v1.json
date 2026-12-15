@@ -66,7 +66,7 @@
     },
     "capabilities_result": {
       "type": "object",
-      "required": ["protocol", "engine", "engine_version", "max_batch", "models_loaded", "device"],
+      "required": ["protocol", "engine", "engine_version", "max_batch", "languages", "models_loaded", "device"],
       "properties": {
         "protocol": { "const": "ocr-worker.v1" },
         "engine": { "type": "string", "examples": ["surya"] },
@@ -75,6 +75,11 @@
           "description": "Most pages the worker hands to the model at once. Pages from concurrent requests may share a batch.",
           "type": "integer",
           "minimum": 1
+        },
+        "languages": {
+          "description": "Languages the host may choose between (e.g. ISO 639-1 codes). null: the engine takes no language setting and reads whatever script it finds (Surya 0.17).",
+          "type": ["array", "null"],
+          "items": { "type": "string" }
         },
         "models_loaded": { "type": "boolean" },
         "device": {

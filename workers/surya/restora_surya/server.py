@@ -161,6 +161,8 @@ class WorkerServer:
             "engine": "surya",
             "engine_version": _engine_version(),
             "max_batch": self._ocr.OCR_BATCH_SIZE,
+            # Surya 0.17 recognition takes no language list: it reads any script.
+            "languages": None,
             "models_loaded": loaded,
             "device": self._device() if loaded else None,
         }

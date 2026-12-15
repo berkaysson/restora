@@ -50,6 +50,7 @@ async def startup_event():
         get_ocr_engine,
         get_recover_unfinished_pages_use_case,
         get_task_queue,
+        set_task_queue_width,
     )
 
     # Also ensure uploads exists here just in case logging needs it or logic
@@ -71,7 +72,17 @@ async def startup_event():
     # yükler (Aşama 2.3). Kuyruk ve kurtarılan sayfalar başlamadan önce hazır olmalı.
     # Başarısızsa motor kendisi loglar; sayfalar hata alır ve sonraki sayfa
     # worker'ı yeniden başlatmayı dener.
-    await get_ocr_engine().start()
+    # Kuyruk genişliği motorun bildirdiği batch limitinden gelir (Aşama 2.4).
+    ocr_engine = get_ocr_engine()
+    if await ocr_engine.start():
+        capabilities = await ocr_engine.capabilities()
+        set_task_queue_width(capabilities.pages_in_flight)
+        await log_manager.log(
+            f"System: OCR engine {capabilities.engine} {capabilities.engine_version or ''} "
+            f"on {capabilities.device or 'unknown device'}, batch {capabilities.max_batch}; "
+            f"queue keeps {capabilities.pages_in_flight} pages in flight.",
+            "system",
+        )
 
     new_queue = get_task_queue()
     await new_queue.start()

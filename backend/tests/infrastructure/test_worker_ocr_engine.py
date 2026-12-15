@@ -9,7 +9,12 @@ from pathlib import Path
 import pytest
 
 from infrastructure.exceptions import OCREngineException
-from infrastructure.ocr.worker_ocr_engine import WorkerOcrEngine, page_from_worker
+from domain.value_objects.ocr_capabilities import OcrCapabilities
+from infrastructure.ocr.worker_ocr_engine import (
+    WorkerOcrEngine,
+    capabilities_from_worker,
+    page_from_worker,
+)
 from tests.fakes import FakeLogger
 
 FAKE_WORKER = Path(__file__).with_name("fake_ocr_worker.py")
@@ -22,8 +27,10 @@ def logger():
 
 @pytest.fixture
 def make_engine(tmp_path, logger):
-    def make(init_fail=False, **options):
-        env = dict(os.environ, FAKE_OCR_MARKER=str(tmp_path / "marker"))
+    def make(init_fail=False, max_batch=1, **options):
+        env = dict(
+            os.environ, FAKE_OCR_MARKER=str(tmp_path / "marker"), FAKE_OCR_MAX_BATCH=str(max_batch)
+        )
         if init_fail:
             env["FAKE_OCR_INIT_FAIL"] = "1"
         return WorkerOcrEngine(
@@ -85,6 +92,44 @@ def test_start_reports_the_device(make_engine, logger):
 
     assert run(engine, body) == "fake"
     assert any("OCR worker ready" in m for m in messages(logger))
+
+
+def test_capabilities_come_from_the_worker(make_engine):
+    async def body(engine):
+        return await engine.capabilities()
+
+    capabilities = run(make_engine(max_batch=3), body)
+
+    assert capabilities == OcrCapabilities(
+        engine="surya",
+        engine_version=capabilities.engine_version,
+        max_batch=3,
+        device="fake",
+        languages=None,
+    )
+    assert capabilities.pages_in_flight == 6
+
+
+def test_capabilities_start_the_worker_if_needed(make_engine):
+    engine = make_engine()
+
+    async def main():
+        try:
+            capabilities = await engine.capabilities()
+            return capabilities, engine._worker.pid
+        finally:
+            await engine.stop()
+
+    capabilities, pid = asyncio.run(main())
+    assert capabilities.device == "fake" and pid
+
+
+def test_capabilities_fail_when_no_worker_can_start(make_engine):
+    async def body(engine):
+        with pytest.raises(OCREngineException):
+            await engine.capabilities()
+
+    run(make_engine(init_fail=True), body)
 
 
 def test_a_page_error_fails_only_that_page(make_engine):
@@ -231,3 +276,11 @@ def test_page_from_worker_without_lines():
     result, layout = page_from_worker("", {"width": 1, "height": 1, "layout_blocks": [], "text_lines": []})
     assert result.confidence == 0.0
     assert layout.lines == []
+
+
+def test_capabilities_from_worker_keeps_languages_as_a_tuple():
+    capabilities = capabilities_from_worker(
+        {"engine": "x", "engine_version": "1", "max_batch": 2, "device": None, "languages": ["tr", "en"]}
+    )
+    assert capabilities.languages == ("tr", "en")
+    assert capabilities.pages_in_flight == 4
