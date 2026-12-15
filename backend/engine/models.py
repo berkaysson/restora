@@ -16,6 +16,11 @@ Note:
     GPU is preferred if available; falls back to CPU otherwise.
 """
 
+from .gpu_env import configure_gpu_env
+
+# Must run before torch performs its first attention call.
+configure_gpu_env()
+
 try:
     from surya.foundation import FoundationPredictor
     from surya.recognition import RecognitionPredictor

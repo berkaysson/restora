@@ -69,3 +69,21 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
   sayısını rasterizer'dan alıyor. `application/` artık yalnızca `domain`'e bağımlı
   (`tests/application/test_layering.py` bunu koruyor). Testler: 1143 geçiyor.
 - Benchmark betiği yeni kablolamaya uyarlandı (`rasterize` artık `PdfiumRasterizer.rasterize_page`).
+
+### 10a. adım (ROCm verimli attention)
+- AMD'de PyTorch, verimli attention çekirdeklerini (AOTriton) "deneysel" sayıp kapalı tutuyor ve yavaş
+  math yoluna düşüyor. `engine/gpu_env.py` modeller yüklenmeden `TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1`
+  ayarlıyor (kullanıcı değeri varsa dokunmuyor; CUDA/CPU'da etkisiz).
+- RX 9060 XT, 1 worker, ısınmış:
+
+| Girdi | Sayfa ort. önce → sonra | p50 | det_rec ort. | layout ort. | Tepe VRAM |
+|---|---:|---:|---:|---:|---:|
+| Gerçek kitap, 4 sayfa | 16.9 s → **7.0 s** (2.4×) | 17.7 → 5.1 s | 12.0 → 6.1 s | 4.7 → 0.7 s | 6.1 → 3.7 GB |
+| Sentetik `sample_20`, 5 sayfa | 18.4 s → 13.0 s (1.4×) | 18.0 → 12.1 s | 15.8 → 11.6 s | 2.2 → 0.9 s | 7.6 → 4.2 GB |
+
+- Çıktı: gerçek sayfalarda 509 kelimeden 1'i farklı ("aittir" → "alttir"), 37 layout bloğundan 1'inin
+  etiketi farklı (kapakta PageHeader → SectionHeader), satır sayıları aynı. Sayısal yol değiştiği için
+  beklenen düzeyde. Sentetik örnekteki farklar yalnızca fontun çizemediği Türkçe harf kutucuklarında.
+- Kod yoluyla (ortam değişkeni verilmeden) tekrar ölçüldü: 6.97 s/sayfa, 3.7 GB; uyarı kayboldu.
+- Sentetik örnek gerçek sayfalardan daha yavaş (satır başına daha çok kutucuk/çöp karakter); A/B'de
+  mümkünse gerçek sayfalar da ölçülmeli.
