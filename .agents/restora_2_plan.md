@@ -1,6 +1,6 @@
 # Restora 2.0 Geçiş Planı (Güncel)
 
-> Durum: **Aşama 0 tamam · Aşama 1 devam ediyor (son adım: 10. E5)** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-14
+> Durum: **Aşama 0 tamam · Aşama 1 devam ediyor (son adım: 10. E5)** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-15
 > Hedef: Tamamen yerel çalışan, tek kurulum dosyasıyla dağıtılan, OCR motoru ve GPU üreticisinden bağımsız bir Windows masaüstü uygulaması.
 
 ## 0. Özet
@@ -123,7 +123,8 @@ Plandan çıkarılanlar (gerekçeli):
 - ~~PDFium kilidini daraltmak (PNG yazmayı kilit dışına almak)~~ — maliyet yalnızca OCR'sız benchmark'ta görünüyor; gerçek kullanımda OCR sayfa başına saniyeler sürüyor ve zaten `_ocr_lock` ile seri.
 
 Kalanlar (sırayla):
-- [ ] **10. E5:** Tek GPU worker + Surya'ya batch. **GPU baseline'ı gerektirir.**
+- [x] **10a.** ROCm verimli attention (`engine/gpu_env.py`): gerçek sayfada 16.9 → 7.0 s/sayfa (2.4×), VRAM 6.1 → 3.7 GB; 509 kelimede 1 fark (bkz. `PROGRESS.md`).
+- [ ] **10b. E5:** Tek GPU worker + Surya'ya batch.
 
 **Bitti sayılır:** Testler geçiyor; 20 sayfalık GPU benchmark'ında toplam süre ve en yüksek VRAM, baseline'la yan yana raporlanmış (200 sayfa yalnızca `--no-ocr`; kullanıcı kararı 2026-12-15: GPU testleri birkaç dakikayı geçmez). Hedef ≥ %30 hızlanma; tutmazsa nedeni yazılır.
 
