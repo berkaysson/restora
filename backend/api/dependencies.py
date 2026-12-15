@@ -87,7 +87,8 @@ def get_task_queue() -> AsyncProcessingQueue:
             await use_case.execute(job_id, page_number, file_path)
 
         _task_queue_instance = AsyncProcessingQueue(
-            page_processor=process_page_callback
+            page_processor=process_page_callback,
+            max_concurrent=SuryaOCREngine.pipeline_workers,
         )
     return _task_queue_instance
 

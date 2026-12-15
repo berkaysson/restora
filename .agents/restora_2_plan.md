@@ -124,7 +124,7 @@ Plandan çıkarılanlar (gerekçeli):
 
 Kalanlar (sırayla):
 - [x] **10a.** ROCm verimli attention (`engine/gpu_env.py`): gerçek sayfada 16.9 → 7.0 s/sayfa (2.4×), VRAM 6.1 → 3.7 GB; 509 kelimede 1 fark (bkz. `PROGRESS.md`).
-- [ ] **10b. E5:** Tek GPU worker + Surya'ya batch.
+- [x] **10b. E5:** `GpuBatcher` GPU'ya tek kapı; batch `RESTORA_OCR_BATCH_SIZE`, varsayılan **1** (kullanıcı kararı). ROCm'da batch yeni belgelerde 2.4× yavaş (her yeni şekil ilk kez derleniyor); ısınmış kazanç yalnızca %17. CUDA'da / şekil yuvarlamayla Aşama 5'te yeniden ölçülecek (bkz. `PROGRESS.md`).
 
 **Bitti sayılır:** Testler geçiyor; 20 sayfalık GPU benchmark'ında toplam süre ve en yüksek VRAM, baseline'la yan yana raporlanmış (200 sayfa yalnızca `--no-ocr`; kullanıcı kararı 2026-12-15: GPU testleri birkaç dakikayı geçmez). Hedef ≥ %30 hızlanma; tutmazsa nedeni yazılır.
 
@@ -146,6 +146,7 @@ Kalanlar (sırayla):
 - [ ] Monorepo düzeni: `frontend/` → `apps/frontend/`; `apps/desktop/` (Tauri 2, `src-tauri`).
 - [ ] FastAPI backend PyInstaller ile `restora-api.exe` olur ve Tauri **sidecar** olarak çalışır. Port dinamik seçilir, frontend'e Tauri komutuyla iletilir.
 - [ ] Surya worker ayrı bir sidecar olur (`surya-worker.exe`). Backend onu Tauri'nin verdiği yoldan başlatır.
+- [ ] Açılışta kısa bir GPU ısınma koşusu: ROCm yeni şekilleri ilk kez görünce derliyor; ısınmamış ilk belge ~%70 yavaş (bkz. `PROGRESS.md` 10b).
 - [ ] Model ağırlıkları installer'a gömülmez. İlk açılışta ilerleme göstergesiyle `%LOCALAPPDATA%/Restora/models` klasörüne indirilir.
 - [ ] Veri klasörü (DB + uploads) `%APPDATA%/Restora` altına taşınır; eski `backend/restora.db` için tek seferlik taşıma yapılır.
 - [ ] NSIS installer; CPU runtime varsayılan, CUDA runtime ayrıca indirilir.
@@ -196,6 +197,7 @@ Sunum katmanı geçişi:
 
 | Risk | Etki | Önlem |
 |---|---|---|
+| ROCm'da batch, yeni belgelerde her şekil için derleme maliyeti ödüyor | Batch'ten beklenen hız alınamıyor | Batch varsayılan 1; Aşama 5'te şekil yuvarlama / ONNX ile yeniden ölçüm |
 | PyInstaller + CUDA torch paketi birkaç GB | Kurulum ve güncelleme boyutu | Runtime'lar ayrı indirilir; CPU sürümü varsayılan |
 | Surya modelleri ONNX'e sorunsuz çevrilemeyebilir | DirectML/WinML hedefi gecikir | Aşama 5'te prototip ve karar; PyTorch worker yedek olarak kalır |
 | ROCm Windows desteği yalnızca belirli kartlarda | Bazı AMD kartlar CPU'ya düşer | Hardware tespiti + açık uyarı + ileride DirectML. RX 9060 XT (gfx1200) doğrulandı; geliştirme makinesi AMD olduğu için CUDA yolu yerelde test edilemiyor |
@@ -205,7 +207,7 @@ Sunum katmanı geçişi:
 
 ## 5. Hemen sonraki adım
 
-1. ~~GPU baseline'ı~~ alındı. Sıradaki: **10. adım (E5)** tek GPU worker + Surya batch; ayrıca ROCm verimli attention bayrağı denenir. A/B 10–20 sayfa, ısınmış.
+1. Aşama 1'in tüm adımları bitti. Hız hedefi 10a ile karşılandı: gerçek sayfada 16.9 s → ~4.4 s/sayfa (ısınmış). Sıradaki: Aşama 1'i kapatma özeti, ardından Aşama 2 (OCR worker'ın ayrılması).
 2. E10 öne alınarak bitirildi. Test sırasında bulunan takılma da düzeltildi: ilerleme akışı bağlanmadan biten işlerde ekran "0 / N"de kalıyordu; artık bağlantı açılınca belge durumu bir kez sorgulanıyor (`useFileProcessing.watchProgress`). Hatalı sayfa da artık belgeyi bitiriyor: tüm sayfalar bitince belge `COMPLETED`, en az biri hatalıysa `FAILED`; frontend sağlam sayfaları gösterip kullanıcıyı uyarıyor, belge listeden yeniden açılınca yalnızca hatalı/eksik sayfalar tekrar işleniyor.
 
 Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok).

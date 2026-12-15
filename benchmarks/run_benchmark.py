@@ -374,7 +374,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Restora OCR pipeline benchmark'ı")
     parser.add_argument("input", type=Path, help="PDF veya görsel dosyası")
     parser.add_argument("--pages", type=int, help="PDF'in yalnızca ilk N sayfasını kullan")
-    parser.add_argument("--concurrency", type=int, default=2, help="Kuyruk worker sayısı (üretim: 2)")
+    parser.add_argument("--concurrency", type=int, default=2, help="Kuyruk worker sayısı (üretim: 2 × OCR batch; batch varsayılanı 1)")
     parser.add_argument("--no-ocr", action="store_true", help="Surya'yı yükleme; OCR'ı boş sonuçla geç")
     parser.add_argument("--label", default=None, help="Sonuç dosyası etiketi")
     parser.add_argument("--keep", action="store_true", help="Geçici çalışma klasörünü silme")
