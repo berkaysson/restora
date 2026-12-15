@@ -5,9 +5,18 @@ from infrastructure.exceptions import OCREngineException
 
 # Mevcut engine modülünü import ediyoruz
 from engine.core import process_page as surya_process_page
+from engine.ocr import OCR_BATCH_SIZE
 
 class SuryaOCREngine(IOCREngine):
     """Surya kütüphanesini kullanarak IOCREngine arayüzünü uygular."""
+
+    #: Surya'ya tek seferde verilen sayfa sayısı (bkz. engine.ocr).
+    batch_size = OCR_BATCH_SIZE
+
+    #: Kuyruğun GPU'yu dolu tutması için gereken eşzamanlı sayfa sayısı: bir batch
+    #: GPU'dayken bir sonraki batch'in sayfaları rasterize edilip hazır bekler.
+    #: Batch 1 iken 2 (eski üretim ayarı).
+    pipeline_workers = 2 * OCR_BATCH_SIZE
 
     async def process_page(self, image_path: str) -> Tuple[str, OCRResult, LayoutData]:
         """

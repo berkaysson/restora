@@ -10,12 +10,57 @@ The output provides both raw text and structured layout information
 with bounding boxes, confidence scores, and semantic labels for each line.
 """
 
-import asyncio
+import os
+
 from PIL import Image
 from logger import log_manager
 from . import models
+from .batcher import GpuBatcher
 
-_ocr_lock = asyncio.Lock()
+BATCH_SIZE_ENV = "RESTORA_OCR_BATCH_SIZE"
+
+
+def read_batch_size(environ=os.environ) -> int:
+    """Pages handed to Surya in one call; ``RESTORA_OCR_BATCH_SIZE``, default 1.
+
+    Batching stays off by default. On ROCm (RX 9060 XT) every new batch
+    shape is compiled the first time it is seen, so on a book the GPU had
+    not seen before 12 pages took 144 s in batches of 4 against 61 s one at
+    a time; only re-running the same pages gained (17%). See
+    benchmarks/PROGRESS.md, step 10b. Worth re-measuring on CUDA or once
+    shapes are bucketed (Aşama 5).
+    """
+    try:
+        value = int(environ.get(BATCH_SIZE_ENV, "1"))
+    except ValueError:
+        return 1
+    return max(value, 1)
+
+
+OCR_BATCH_SIZE = read_batch_size()
+
+
+def _infer_batch(images: list) -> list:
+    """Run detection + recognition, then layout, on a batch of page images.
+
+    Returns one ``(recognition, layout, layout_error)`` tuple per image.
+    A layout failure does not fail the pages: they keep their text and get
+    no layout blocks, as before batching. The predictors are read from
+    ``models`` on every call so tests and the benchmark can replace them.
+    """
+    predictions = models.rec_predictor(images, det_predictor=models.det_predictor)
+    layouts = [None] * len(images)
+    layout_error = None
+    if models.layout_predictor:
+        try:
+            layouts = models.layout_predictor(images)
+        except Exception as e:
+            layout_error = e
+    return [(rec, lay, layout_error) for rec, lay in zip(predictions, layouts)]
+
+
+#: The only path to the GPU: one batch at a time.
+_batcher = GpuBatcher(_infer_batch, OCR_BATCH_SIZE)
 
 
 async def run_ocr(image_path: str) -> tuple[str, dict]:
@@ -63,37 +108,33 @@ async def run_ocr(image_path: str) -> tuple[str, dict]:
     if models.rec_predictor and models.det_predictor:
         await log_manager.log("OCR Engine: Running Surya OCR...", "backend")
 
-        async with _ocr_lock:
-            try:
-                # Run recognition with detection
-                predictions = await asyncio.to_thread(
-                    models.rec_predictor, [pil_img], det_predictor=models.det_predictor
-                )
-                result = predictions[0]
+        try:
+            # Detection + recognition + layout, batched with other pages
+            result, l_result, layout_error = await _batcher.submit(pil_img)
 
-                # Run Layout Analysis
-                layout_blocks = []
-                if models.layout_predictor:
-                    try:
-                        layout_preds = await asyncio.to_thread(models.layout_predictor, [pil_img])
-                        l_result = layout_preds[0]
-                        # Surya Layout returns 'bboxes' attribute for blocks
-                        for block in getattr(l_result, "bboxes", []):
-                            layout_blocks.append(
-                                {
-                                    "label": block.label,
-                                    "confidence": getattr(block, "confidence", 1.0),
-                                    "bbox": block.bbox,
-                                    "polygon": block.polygon,
-                                    "position": getattr(block, "position", 0),
-                                }
-                            )
-                    except Exception as e:
-                        await log_manager.log(f"Layout Inference Error: {e}", "backend")
-            except Exception as e:
-                await log_manager.log(f"OCR Inference Error: {e}", "backend")
-                full_text = f"OCR Error: {e}"
-                return full_text, {"text_lines": [], "image_bbox": [0, 0, 0, 0], "blocks": []}
+            # Run Layout Analysis
+            layout_blocks = []
+            if layout_error is not None:
+                await log_manager.log(f"Layout Inference Error: {layout_error}", "backend")
+            elif l_result is not None:
+                try:
+                    # Surya Layout returns 'bboxes' attribute for blocks
+                    for block in getattr(l_result, "bboxes", []):
+                        layout_blocks.append(
+                            {
+                                "label": block.label,
+                                "confidence": getattr(block, "confidence", 1.0),
+                                "bbox": block.bbox,
+                                "polygon": block.polygon,
+                                "position": getattr(block, "position", 0),
+                            }
+                        )
+                except Exception as e:
+                    await log_manager.log(f"Layout Inference Error: {e}", "backend")
+        except Exception as e:
+            await log_manager.log(f"OCR Inference Error: {e}", "backend")
+            full_text = f"OCR Error: {e}"
+            return full_text, {"text_lines": [], "image_bbox": [0, 0, 0, 0], "blocks": []}
 
         # Extract Text & Construct Custom Layout
         try:

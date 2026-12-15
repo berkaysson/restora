@@ -87,3 +87,31 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
 - Kod yoluyla (ortam değişkeni verilmeden) tekrar ölçüldü: 6.97 s/sayfa, 3.7 GB; uyarı kayboldu.
 - Sentetik örnek gerçek sayfalardan daha yavaş (satır başına daha çok kutucuk/çöp karakter); A/B'de
   mümkünse gerçek sayfalar da ölçülmeli.
+
+### 10b. adım (E5: tek GPU kapısı + batch) — batch varsayılan olarak kapalı
+- `engine/batcher.py` (`GpuBatcher`): GPU'ya tek kapı; bekleyen sayfalar en fazla `max_batch` kadar
+  tek Surya çağrısında işlenir. Arka plan görevi yok, her yeni event loop'ta kendi kilidini kurar,
+  iptal edilen sayfa batch'ten düşer, başlamış batch her durumda biter ve GPU'yu bırakır.
+  `run_ocr` artık `_ocr_lock` yerine bunu kullanıyor; sonraki işleme ve hata metinleri aynı.
+- Batch boyutu `RESTORA_OCR_BATCH_SIZE` (varsayılan **1**); kuyruk `2 × batch` worker (varsayılan 2,
+  eskisiyle aynı).
+- Ön deneme (aynı 4 gerçek sayfa, ısınmış): batch 4 sayfa başına 2.41 s, tek tek 3.64 s. Ama aynı
+  batch'in ilk çalışması 48 s.
+- A/B, 12 gerçek sayfa (eski: tek sayfa + 2 worker; yeni: batch 4 + 8 worker):
+
+| Girdi | Eski | Batch 4 |
+|---|---:|---:|
+| Kitap A, ilk koşu | 89.8 s | 118.1 s |
+| Kitap A, tekrar | 52.6 s | 43.6 s (%17) |
+| Kitap B, hiç görülmemiş | **61.0 s** | 143.6 s (2.4× yavaş) |
+
+- Neden: ROCm her yeni tensör şeklinde çekirdeği ilk kez derliyor/seçiyor ve diske önbelleğe alıyor.
+  Tek sayfa yolunda şekil sayısı az, önbellek yeni belgelere de genelleşiyor; batch'te şekil
+  sayfaların birleşimine bağlı, yeni belgede neredeyse her batch bu maliyeti ödüyor (layout batch
+  başına ~12 s, tek sayfada ~0.5 s). Isınmış kazanç da %30 hedefinin altında.
+- Karar (kullanıcı, 2026-12-15): batcher kalıyor, batch 1. CUDA'da ya da şekiller sabit boyutlara
+  yuvarlandığında (Aşama 5) yeniden ölçülecek.
+- Batch 1 kontrolü: Kitap B 12 sayfa 38.7 s (ısınmış önbellekle; gerileme yok). Testler 1188.
+- **Yan bulgu: ilk koşu maliyeti.** Eski kod da yeni içerikte ilk koşuda belirgin yavaş (Kitap A
+  89.8 → 52.6 s). Yeni kurulumda ilk belgeler yavaş olacak; Aşama 3'te açılışta kısa bir ısınma
+  koşusu düşünülmeli.
