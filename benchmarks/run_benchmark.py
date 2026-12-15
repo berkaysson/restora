@@ -40,7 +40,6 @@ import sys
 import tempfile
 import threading
 import time
-import types
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -123,14 +122,6 @@ class PeakRss:
     def __exit__(self, *_exc) -> None:
         self._stop.set()
         self._thread.join()
-
-
-def _stub_models() -> None:
-    stub = types.ModuleType("engine.models")
-    stub.foundation_predictor = stub.rec_predictor = stub.det_predictor = None
-    stub.layout_predictor = None
-    stub.load_models = lambda: None
-    sys.modules["engine.models"] = stub
 
 
 def _synthetic_layout():
@@ -385,12 +376,13 @@ def main() -> int:
     label = args.label or f"{args.input.stem}{'-no-ocr' if args.no_ocr else ''}"
 
     model_load_s = None
-    if args.no_ocr:
-        _stub_models()
-    else:
-        start = time.perf_counter()
-        import engine.models  # noqa: F401  (import sırasında modeller yüklenir)
+    if not args.no_ocr:
+        from engine import models
 
+        start = time.perf_counter()
+        if not models.load_models():
+            print("HATA: Surya modelleri yüklenemedi.", file=sys.stderr)
+            return 1
         model_load_s = time.perf_counter() - start
 
     torch_cuda = None

@@ -1,33 +1,23 @@
 """Ortak test kurulumu.
 
-`engine` paketi import edildiğinde `engine.models` Surya modellerini (~2 GB) yükler.
-Testlerin GPU/torch gerektirmemesi ve hızlı kalması için bu modül, `engine` import
-edilmeden önce boş predictor'lara sahip bir stub ile değiştirilir.
+Surya modelleri yalnızca `engine.models.load_models()` çağrılınca yüklenir; testler
+bunu hiç çağırmaz, predictor'lar `None` kalır (gerektiğinde monkeypatch ile sahtesi
+konur). Böylece testler GPU/torch gerektirmez.
 """
 
-import sys
-import types
 from pathlib import Path
 
 import pytest
 
-_models_stub = types.ModuleType("engine.models")
-_models_stub.foundation_predictor = None
-_models_stub.rec_predictor = None
-_models_stub.det_predictor = None
-_models_stub.layout_predictor = None
-_models_stub.load_models = lambda: None
-sys.modules.setdefault("engine.models", _models_stub)
+import database
 
-import database  # noqa: E402
-
-from tests.fakes import (  # noqa: E402
+from tests.fakes import (
     FakeNotificationService,
     FakeOCREngine,
     FakeTaskQueue,
     InMemoryDocumentRepository,
 )
-from tests.samples import make_image, make_pdf  # noqa: E402
+from tests.samples import make_image, make_pdf
 
 
 @pytest.fixture

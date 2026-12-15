@@ -1,6 +1,6 @@
 # Restora 2.0 Geçiş Planı (Güncel)
 
-> Durum: **Aşama 0 tamam · Aşama 1 devam ediyor (son adım: 10. E5)** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-15
+> Durum: **Aşama 0 ve 1 tamam · Aşama 2 devam ediyor** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-15
 > Hedef: Tamamen yerel çalışan, tek kurulum dosyasıyla dağıtılan, OCR motoru ve GPU üreticisinden bağımsız bir Windows masaüstü uygulaması.
 
 ## 0. Özet
@@ -98,7 +98,7 @@ Kurallar:
 
 **Bitti sayılır:** `pytest` geçiyor (1108 test + 2 xfail; 1044 tanesi yerel golden vaka); `benchmarks/BASELINE.md` dosyasında OCR'sız referans var, GPU referansı bekleniyor.
 
-### Aşama 1: Python tarafında pipeline düzeltmeleri — **devam ediyor**
+### Aşama 1: Python tarafında pipeline düzeltmeleri — **tamamlandı (2026-12-15)**
 **Amaç:** Mimariyi değiştirmeden kazancın büyük kısmını almak ve E1–E16'yı kapatmak.
 
 **Çalışma şekli:** Her adım ayrı uygulanır; testler ve (gerekiyorsa) önceki commit'le A/B benchmark
@@ -128,9 +128,16 @@ Kalanlar (sırayla):
 
 **Bitti sayılır:** Testler geçiyor; 20 sayfalık GPU benchmark'ında toplam süre ve en yüksek VRAM, baseline'la yan yana raporlanmış (200 sayfa yalnızca `--no-ocr`; kullanıcı kararı 2026-12-15: GPU testleri birkaç dakikayı geçmez). Hedef ≥ %30 hızlanma; tutmazsa nedeni yazılır.
 
-### Aşama 2: OCR worker'ın ayrılması
+### Aşama 2: OCR worker'ın ayrılması — **devam ediyor**
 **Amaç:** torch'u FastAPI'den çıkarmak ve OCR motorunu değiştirilebilir yapmak.
 
+Alt adımlar (her biri ayrı commit; dosya taşıma worker süreciyle birlikte yapılır, geçici `sys.path` hilesi olmasın diye):
+- [x] **2.1** Modeller import anında değil, `engine.models.load_models()` ile yüklenir (idempotent, `bool` döner). `engine` import'u torch/Surya/transformers yüklemiyor (testle korunuyor, GPU venv'inde de). FastAPI açılışta modelleri `asyncio.to_thread` ile kuyruktan önce yüklüyor; benchmark açıkça çağırıp süresini ölçüyor. `conftest.py`, golden yakalama aracı ve benchmark'taki `engine.models` stub'ları kalktı. 1190 test.
+- [ ] **2.2** `engine/` → `workers/surya/` (kendi `requirements.txt`); backend bağımlılıkları (`logger`, `infrastructure.pdf`) kesilir; stdin/stdout JSON-RPC giriş noktası + `contracts/ocr-worker.v1.json`. `initialize` komutu `load_models()` çağırır.
+- [ ] **2.3** Backend'de `WorkerOcrEngine`.
+- [ ] **2.4** `capabilities()`.
+
+Hedef maddeler:
 - [ ] `engine/` → `workers/surya/` (kendi `requirements.txt` dosyasıyla). Modeller import anında değil, `initialize` komutuyla yüklenir.
 - [ ] `contracts/ocr-worker.v1.json`: `capabilities`, `initialize`, `recognize_batch`, `shutdown`, `health` mesajları. Görüntü dosya yolu olarak gönderilir; shared memory Aşama 5'e kalır.
 - [ ] Taşıma katmanı: stdin/stdout üzerinden satır başına bir JSON-RPC mesajı. Bu basit, platformdan bağımsız ve hata ayıklaması kolay.
@@ -207,7 +214,7 @@ Sunum katmanı geçişi:
 
 ## 5. Hemen sonraki adım
 
-1. Aşama 1'in tüm adımları bitti. Hız hedefi 10a ile karşılandı: gerçek sayfada 16.9 s → ~4.4 s/sayfa (ısınmış). Sıradaki: Aşama 1'i kapatma özeti, ardından Aşama 2 (OCR worker'ın ayrılması).
+1. Aşama 1 bitti; hız hedefi 10a ile karşılandı: gerçek sayfada 16.9 s → ~4.4 s/sayfa (ısınmış). Aşama 2.1 bitti; sıradaki **2.2** (worker süreci + sözleşme).
 2. E10 öne alınarak bitirildi. Test sırasında bulunan takılma da düzeltildi: ilerleme akışı bağlanmadan biten işlerde ekran "0 / N"de kalıyordu; artık bağlantı açılınca belge durumu bir kez sorgulanıyor (`useFileProcessing.watchProgress`). Hatalı sayfa da artık belgeyi bitiriyor: tüm sayfalar bitince belge `COMPLETED`, en az biri hatalıysa `FAILED`; frontend sağlam sayfaları gösterip kullanıcıyı uyarıyor, belge listeden yeniden açılınca yalnızca hatalı/eksik sayfalar tekrar işleniyor.
 
 Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok).
