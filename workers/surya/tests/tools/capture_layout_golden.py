@@ -5,9 +5,9 @@ lines) ve `layout.blocks` (Surya layout blokları), gruplama fonksiyonunun bireb
 girdileridir. Beklenen çıktı, fonksiyonun *bugünkü* sonucudur; amaç davranışı
 dondurmak, doğruluğunu iddia etmek değildir.
 
-Kullanım (backend/ klasöründen):
-    venv/Scripts/python.exe -m tests.tools.capture_layout_golden
-    venv/Scripts/python.exe -m tests.tools.capture_layout_golden --uploads uploads --out tests/fixtures/layout_golden_local
+Kullanım (workers/surya/ klasöründen):
+    ../../backend/venv/Scripts/python.exe -m tests.tools.capture_layout_golden
+    ../../backend/venv/Scripts/python.exe -m tests.tools.capture_layout_golden --uploads ../../backend/uploads --out tests/fixtures/layout_golden_local
 
 Not: Üretilen dosyalar kitap metni içerir; varsayılan çıktı klasörü gitignore'dadır.
 """
@@ -18,21 +18,22 @@ import json
 import sys
 from pathlib import Path
 
-BACKEND_DIR = Path(__file__).resolve().parents[2]
-DEFAULT_OUT = BACKEND_DIR / "tests" / "fixtures" / "layout_golden_local"
+WORKER_DIR = Path(__file__).resolve().parents[2]
+UPLOADS_DIR = WORKER_DIR.parents[1] / "backend" / "uploads"
+DEFAULT_OUT = WORKER_DIR / "tests" / "fixtures" / "layout_golden_local"
 
 
 def _import_grouping():
-    # engine import'u modelleri yüklemez (load_models çağrılmadıkça).
-    sys.path.insert(0, str(BACKEND_DIR))
-    from engine.ocr import _group_lines_into_blocks
+    # restora_surya import'u modelleri yüklemez (load_models çağrılmadıkça).
+    sys.path.insert(0, str(WORKER_DIR))
+    from restora_surya.ocr import _group_lines_into_blocks
 
     return _group_lines_into_blocks
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--uploads", type=Path, default=BACKEND_DIR / "uploads")
+    parser.add_argument("--uploads", type=Path, default=UPLOADS_DIR)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args()
 

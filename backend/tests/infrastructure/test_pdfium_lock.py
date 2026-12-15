@@ -11,7 +11,6 @@ import time
 import pytest
 from PIL import Image
 
-from engine import preprocessor
 from infrastructure.pdf import pdfium_rasterizer
 from infrastructure.pdf.pdfium_rasterizer import PDFIUM_LOCK, PdfiumRasterizer
 from tests.fakes import FakeLogger
@@ -59,7 +58,7 @@ def probe(monkeypatch) -> _ConcurrencyProbe:
         def close(self):
             probe.leave()
 
-    # pypdfium2 modülü tek nesne: iki modül de aynı PdfDocument'ı görür.
+    # pypdfium2 modülü tek nesne: rasterizer aynı PdfDocument'ı görür.
     monkeypatch.setattr(pdfium_rasterizer.pdfium, "PdfDocument", FakePdf)
     return probe
 
@@ -67,10 +66,6 @@ def probe(monkeypatch) -> _ConcurrencyProbe:
 @pytest.fixture
 def rasterizer() -> PdfiumRasterizer:
     return PdfiumRasterizer(FakeLogger())
-
-
-def test_engine_and_rasterizer_share_one_lock():
-    assert preprocessor.PDFIUM_LOCK is PDFIUM_LOCK
 
 
 def test_concurrent_pdf_operations_never_overlap(probe, rasterizer, tmp_path):
@@ -82,7 +77,6 @@ def test_concurrent_pdf_operations_never_overlap(probe, rasterizer, tmp_path):
                 rasterizer.rasterize_page(pdf_path, n, str(tmp_path / f"p{n}.png"))
                 for n in range(1, 7)
             ),
-            preprocessor.convert_pdf_to_image(pdf_path),
             asyncio.to_thread(rasterizer.count_pages, pdf_path),
         )
 

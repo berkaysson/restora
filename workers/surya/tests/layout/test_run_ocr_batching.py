@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 from PIL import Image
 
-from engine import models, ocr
-from engine.batcher import GpuBatcher
+from restora_surya import models, ocr
+from restora_surya.batcher import GpuBatcher
 
 
 def _page(tmp_path, width):

@@ -10,12 +10,14 @@ The output provides both raw text and structured layout information
 with bounding boxes, confidence scores, and semantic labels for each line.
 """
 
+import logging
 import os
 
 from PIL import Image
-from logger import log_manager
 from . import models
 from .batcher import GpuBatcher
+
+log = logging.getLogger(__name__)
 
 BATCH_SIZE_ENV = "RESTORA_OCR_BATCH_SIZE"
 
@@ -106,7 +108,7 @@ async def run_ocr(image_path: str) -> tuple[str, dict]:
     layout_json = {}
 
     if models.rec_predictor and models.det_predictor:
-        await log_manager.log("OCR Engine: Running Surya OCR...", "backend")
+        log.info("OCR Engine: Running Surya OCR...")
 
         try:
             # Detection + recognition + layout, batched with other pages
@@ -115,7 +117,7 @@ async def run_ocr(image_path: str) -> tuple[str, dict]:
             # Run Layout Analysis
             layout_blocks = []
             if layout_error is not None:
-                await log_manager.log(f"Layout Inference Error: {layout_error}", "backend")
+                log.error(f"Layout Inference Error: {layout_error}")
             elif l_result is not None:
                 try:
                     # Surya Layout returns 'bboxes' attribute for blocks
@@ -130,9 +132,9 @@ async def run_ocr(image_path: str) -> tuple[str, dict]:
                             }
                         )
                 except Exception as e:
-                    await log_manager.log(f"Layout Inference Error: {e}", "backend")
+                    log.error(f"Layout Inference Error: {e}")
         except Exception as e:
-            await log_manager.log(f"OCR Inference Error: {e}", "backend")
+            log.error(f"OCR Inference Error: {e}")
             full_text = f"OCR Error: {e}"
             return full_text, {"text_lines": [], "image_bbox": [0, 0, 0, 0], "blocks": []}
 
@@ -188,16 +190,15 @@ async def run_ocr(image_path: str) -> tuple[str, dict]:
                 "height": pil_img.height,
             }
 
-            await log_manager.log(
+            log.info(
                 f"OCR Engine: Surya OCR completed successfully. Extracted {len(full_text)} characters, {len(text_lines)} lines, and {len(blocks)} blocks.",
-                "backend",
             )
         except Exception as e:
-            await log_manager.log(f"OCR Inference Error: {e}", "backend")
+            log.error(f"OCR Inference Error: {e}")
             full_text = f"OCR Error: {e}"
     else:
         error_msg = "OCR Modelleri Yüklü Değil (surya-ocr kütüphanesini güncelleyin)."
-        await log_manager.log(f"OCR Engine Error: {error_msg}", "backend")
+        log.error(f"OCR Engine Error: {error_msg}")
         full_text = error_msg
         layout_json = {"text_lines": [], "image_bbox": [0, 0, 0, 0], "blocks": []}
 

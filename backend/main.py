@@ -65,10 +65,10 @@ async def startup_event():
 
     # Surya modelleri artık import sırasında değil, burada yüklenir (Aşama 2.1).
     # Kuyruk ve kurtarılan sayfalar başlamadan önce hazır olmalı.
-    from engine import models
+    from infrastructure.ocr.surya_ocr_engine import SuryaOCREngine
 
     await log_manager.log("System: Loading OCR models...", "system")
-    if await asyncio.to_thread(models.load_models):
+    if await asyncio.to_thread(SuryaOCREngine.load_models):
         await log_manager.log("System: OCR models loaded.", "system")
     else:
         await log_manager.log(

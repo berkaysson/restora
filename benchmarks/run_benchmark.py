@@ -255,8 +255,8 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
 
         ocr_engine = NullOCREngine()
     else:
-        from engine import models, ocr
         from infrastructure.ocr.surya_ocr_engine import SuryaOCREngine
+        from restora_surya import models, ocr
 
         models.rec_predictor = stats.wrap_sync("det_rec", models.rec_predictor)
         if models.layout_predictor:
@@ -377,10 +377,10 @@ def main() -> int:
 
     model_load_s = None
     if not args.no_ocr:
-        from engine import models
+        from infrastructure.ocr.surya_ocr_engine import SuryaOCREngine
 
         start = time.perf_counter()
-        if not models.load_models():
+        if not SuryaOCREngine.load_models():
             print("HATA: Surya modelleri yüklenemedi.", file=sys.stderr)
             return 1
         model_load_s = time.perf_counter() - start

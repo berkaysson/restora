@@ -1,0 +1,11 @@
+# Surya OCR worker runtime (python -m restora_surya).
+# torch is not listed: install the build for your GPU first
+# (AMD/ROCm: backend/requirements-rocm.txt; NVIDIA: the CUDA wheel from pytorch.org; else CPU).
+#
+# 0.20+ API'si farklı (surya.foundation yok); kod 0.17 API'sine göre yazıldı.
+surya-ocr==0.17.1
+# transformers 5 ile Surya 0.17 modelleri yüklenmiyor (pad_token_id hatası).
+transformers>=4.56.1,<5
+# surya 0.17.1 kendi bağımlılıklarında yok ama transformers/huggingface için gerekiyor.
+requests
+pillow

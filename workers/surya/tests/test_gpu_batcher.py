@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from engine.batcher import GpuBatcher
+from restora_surya.batcher import GpuBatcher
 
 
 class Recorder:
