@@ -1,0 +1,15 @@
+# AMD Radeon (ROCm) GPU ortamı: Windows, Python 3.12.
+# Doğrulandı: RX 9060 XT (gfx1200), Adrenalin 32.0.32029, 2026-12-15.
+# Başka bir Radeon kartta "gfx1200" yerine kartın kendi hedefi yazılır
+# (bkz. https://rocm.docs.amd.com/projects/ai-ecosystem/en/latest/frameworks/pytorch/install.html).
+#
+# Kurulum (backend/ içinden):
+#   py -3.12 -m venv venv-gpu
+#   venv-gpu\Scripts\python.exe -m pip install -r requirements-rocm.txt
+#   venv-gpu\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt -c requirements-rocm.txt requests
+#
+# İkinci komuttaki -c, pip'in bu torch'u PyPI'daki CPU sürümüyle değiştirmesini engeller.
+--index-url https://stable.repo.amd.com/rocm/whl-next/
+torch[device-gfx1200]==2.15.0+rocm10.2.0
+torchvision[device-gfx1200]==0.29.2+rocm10.2.0
+torchaudio==2.11.1+rocm10.2.0

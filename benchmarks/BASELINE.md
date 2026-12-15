@@ -26,13 +26,14 @@ Okuma:
 
 ## 2. Surya OCR ile
 
-**Henüz ölçülmedi.** Bu makinede Surya, torch ve NVIDIA sürücüsü yok. GPU'lu makinede:
+**Henüz ölçülmedi.** Makineye AMD Radeon RX 9060 XT (16 GB) takıldı; GPU ortamı `backend/venv-gpu`
+(Python 3.12 + ROCm PyTorch, kurulum için bkz. `backend/requirements-rocm.txt`).
 
 ```powershell
 backend\venv\Scripts\python.exe benchmarks\make_sample_pdf.py --pages 20
-backend\venv\Scripts\python.exe benchmarks\run_benchmark.py benchmarks\samples\sample_20.pdf --label gpu-c2
-backend\venv\Scripts\python.exe benchmarks\run_benchmark.py benchmarks\samples\sample_20.pdf --concurrency 1 --label gpu-c1
-backend\venv\Scripts\python.exe benchmarks\run_benchmark.py benchmarks\samples\sample_200.pdf --label gpu-200
+backend\venv-gpu\Scripts\python.exe benchmarks\run_benchmark.py benchmarks\samples\sample_20.pdf --label gpu-c2
+backend\venv-gpu\Scripts\python.exe benchmarks\run_benchmark.py benchmarks\samples\sample_20.pdf --concurrency 1 --label gpu-c1
+backend\venv-gpu\Scripts\python.exe benchmarks\run_benchmark.py benchmarks\samples\sample_200.pdf --label gpu-200
 ```
 
 Sonuçlar `benchmarks/results/` altına yazılır; özet tablo bu bölüme eklenmeli. Doldurulacak tablo:
