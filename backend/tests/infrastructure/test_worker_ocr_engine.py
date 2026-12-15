@@ -1,0 +1,233 @@
+"""WorkerOcrEngine against real child processes running the worker's protocol
+loop with a fake OCR (fake_ocr_worker.py). No torch or GPU needed."""
+
+import asyncio
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+from infrastructure.exceptions import OCREngineException
+from infrastructure.ocr.worker_ocr_engine import WorkerOcrEngine, page_from_worker
+from tests.fakes import FakeLogger
+
+FAKE_WORKER = Path(__file__).with_name("fake_ocr_worker.py")
+
+
+@pytest.fixture
+def logger():
+    return FakeLogger()
+
+
+@pytest.fixture
+def make_engine(tmp_path, logger):
+    def make(init_fail=False, **options):
+        env = dict(os.environ, FAKE_OCR_MARKER=str(tmp_path / "marker"))
+        if init_fail:
+            env["FAKE_OCR_INIT_FAIL"] = "1"
+        return WorkerOcrEngine(
+            logger=logger, command=[sys.executable, str(FAKE_WORKER)], env=env, **options
+        )
+
+    return make
+
+
+def run(engine, body):
+    """Start the engine, run ``body(engine)``, always stop it."""
+
+    async def main():
+        await engine.start()
+        try:
+            return await body(engine)
+        finally:
+            await engine.stop()
+
+    return asyncio.run(main())
+
+
+def messages(logger):
+    return [message for _, message in logger.messages]
+
+
+def test_a_page_comes_back_as_domain_objects(make_engine, tmp_path):
+    page = tmp_path / "page.png"
+
+    async def body(engine):
+        return await engine.process_page(str(page))
+
+    image_path, result, layout = run(make_engine(), body)
+
+    assert image_path == str(page)
+    assert result.text == str(page)
+    assert result.confidence == pytest.approx(0.7)
+    assert (layout.width, layout.height, len(layout.lines)) == (100, 200, 2)
+
+
+def test_relative_paths_are_sent_as_absolute(make_engine, tmp_path, monkeypatch):
+    # The worker runs in workers/surya, not in the backend's directory.
+    monkeypatch.chdir(tmp_path)
+
+    async def body(engine):
+        return await engine.process_page("page.png")
+
+    image_path, result, _ = run(make_engine(), body)
+
+    assert image_path == "page.png"
+    assert result.text == str(tmp_path / "page.png")
+
+
+def test_start_reports_the_device(make_engine, logger):
+    engine = make_engine()
+
+    async def body(engine):
+        return engine.device
+
+    assert run(engine, body) == "fake"
+    assert any("OCR worker ready" in m for m in messages(logger))
+
+
+def test_a_page_error_fails_only_that_page(make_engine):
+    async def body(engine):
+        pid = engine._worker.pid
+        with pytest.raises(OCREngineException, match="FileNotFoundError"):
+            await engine.process_page("missing.png")
+        await engine.process_page("ok.png")
+        return pid, engine._worker.pid
+
+    before, after = run(make_engine(), body)
+    assert before == after
+
+
+def test_pages_are_read_concurrently(make_engine):
+    async def body(engine):
+        start = asyncio.get_running_loop().time()
+        results = await asyncio.gather(
+            *(engine.process_page(f"slow-{i}.png") for i in range(3))
+        )
+        return results, asyncio.get_running_loop().time() - start
+
+    results, elapsed = run(make_engine(), body)
+
+    assert [Path(r[1].text).name for r in results] == ["slow-0.png", "slow-1.png", "slow-2.png"]
+    assert elapsed < 2.5  # three 1 s pages overlapped
+
+
+def test_a_crash_restarts_the_worker_and_retries_the_page(make_engine, logger):
+    async def body(engine):
+        pid = engine._worker.pid
+        _, result, _ = await engine.process_page("crash-once.png")
+        return pid, engine._worker.pid, result
+
+    before, after, result = run(make_engine(), body)
+
+    assert before != after
+    assert Path(result.text).name == "crash-once.png"
+    assert any("exited unexpectedly" in m for m in messages(logger))
+    assert any("retrying the page" in m for m in messages(logger))
+
+
+def test_a_page_that_crashes_every_worker_fails(make_engine):
+    async def body(engine):
+        with pytest.raises(OCREngineException, match="crashed twice"):
+            await engine.process_page("crash.png")
+        # the next page gets a fresh worker
+        _, result, _ = await engine.process_page("ok.png")
+        return result
+
+    assert Path(run(make_engine(), body).text).name == "ok.png"
+
+
+def test_restarts_are_rate_limited(make_engine):
+    async def body(engine):
+        with pytest.raises(OCREngineException, match="crashed twice"):
+            await engine.process_page("crash.png")  # the retry is start 2
+        with pytest.raises(OCREngineException, match="not starting it again"):
+            await engine.process_page("ok.png")
+
+    run(make_engine(max_starts=2), body)
+
+
+def test_failed_model_load_is_reported_and_pages_fail(make_engine, logger):
+    engine = make_engine(init_fail=True, max_starts=2)
+
+    async def main():
+        loaded = await engine.start()
+        worker_after_start = engine._worker
+        with pytest.raises(OCREngineException, match="could not be loaded"):
+            await engine.process_page("ok.png")  # tries a second start
+        with pytest.raises(OCREngineException, match="not starting it again"):
+            await engine.process_page("ok.png")
+        await engine.stop()
+        return loaded, worker_after_start
+
+    loaded, worker_after_start = asyncio.run(main())
+
+    assert loaded is False
+    assert worker_after_start is None  # the half-ready worker is not kept
+    assert any("could not load the models" in m for m in messages(logger))
+
+
+def test_a_cancelled_page_does_not_disturb_the_next(make_engine):
+    async def body(engine):
+        slow = asyncio.ensure_future(engine.process_page("slow.png"))
+        await asyncio.sleep(0.3)
+        slow.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await slow
+        _, result, _ = await engine.process_page("ok.png")
+        await asyncio.sleep(1.2)  # the slow answer arrives and is dropped
+        _, again, _ = await engine.process_page("ok-2.png")
+        return result, again
+
+    result, again = run(make_engine(), body)
+    assert Path(result.text).name == "ok.png"
+    assert Path(again.text).name == "ok-2.png"
+
+
+def test_a_hung_worker_is_killed_and_the_page_retried(make_engine, logger):
+    engine = make_engine(health_interval=0.2, health_timeout=0.5)
+
+    async def body(engine):
+        pid = engine._worker.pid
+        _, result, _ = await engine.process_page("freeze-once.png")
+        return pid, engine._worker.pid, result
+
+    before, after, result = run(engine, body)
+
+    assert before != after
+    assert Path(result.text).name == "freeze-once.png"
+    assert any("health check" in m for m in messages(logger))
+
+
+def test_stop_shuts_the_worker_down(make_engine):
+    engine = make_engine()
+
+    async def main():
+        await engine.start()
+        worker = engine._worker
+        await engine.stop()
+        with pytest.raises(OCREngineException, match="shutting down"):
+            await engine.process_page("ok.png")
+        return worker
+
+    worker = asyncio.run(main())
+    assert worker.exited and worker.returncode == 0
+
+
+def test_worker_logs_reach_the_logger_but_progress_bars_do_not(make_engine, logger, capfd):
+    async def body(engine):
+        await engine.process_page("page.png")
+        await asyncio.sleep(0.2)  # stderr is read on its own thread
+
+    run(make_engine(), body)
+
+    assert "Fake OCR: read page.png" in messages(logger)
+    assert not any("progress" in m for m in messages(logger))
+    assert "progress 100%" in capfd.readouterr().err
+
+
+def test_page_from_worker_without_lines():
+    result, layout = page_from_worker("", {"width": 1, "height": 1, "layout_blocks": [], "text_lines": []})
+    assert result.confidence == 0.0
+    assert layout.lines == []

@@ -203,8 +203,12 @@ class WorkerServer:
         return {}
 
 
-async def serve(stdin: BinaryIO, stdout: BinaryIO) -> int:
-    """Read requests until ``shutdown`` or end of input. Returns the exit code."""
+async def serve(stdin: BinaryIO, stdout: BinaryIO, **server_options) -> int:
+    """Read requests until ``shutdown`` or end of input. Returns the exit code.
+
+    ``server_options`` go to :class:`WorkerServer` (``models``, ``ocr``,
+    ``device``): the backend's tests run this loop with a fake OCR.
+    """
     loop = asyncio.get_running_loop()
     lines: asyncio.Queue = asyncio.Queue()
 
@@ -222,7 +226,7 @@ async def serve(stdin: BinaryIO, stdout: BinaryIO) -> int:
             stdout.write(data)
             stdout.flush()
 
-    server = WorkerServer(write)
+    server = WorkerServer(write, **server_options)
     threading.Thread(target=read, name="stdin-reader", daemon=True).start()
     log.info("OCR worker ready (%s)", PROTOCOL)
 

@@ -44,7 +44,7 @@ backend/
 ├── infrastructure/         # 3. Dış Dünya Adaptörleri (Adapters)
 │   ├── database/           # SQLite repository implementasyonu ve mappers
 │   ├── storage/            # Yerel dosya depolama yönetimi
-│   ├── ocr/                # Surya OCR entegrasyon sınıfı
+│   ├── ocr/                # WorkerOcrEngine: Surya worker sürecini yönetir
 │   ├── queue/              # Asenkron worker kuyruk sistemi
 │   └── notifications/      # WebSocket tabanlı anlık bildirim servisi
 ├── api/                    # 4. Sunum Katmanı (FastAPI Presentation)
@@ -78,6 +78,11 @@ source venv/bin/activate
 ```bash
 pip install -r requirements.txt
 ```
+
+OCR ayrı bir süreçte, [`../workers/surya`](../workers/surya/README.md) worker'ında çalışır;
+backend açılışta onu başlatır. Worker'ın bağımlılıkları (torch, Surya) aynı ortama
+`pip install -r ../workers/surya/requirements.txt` ile kurulabilir, ya da başka bir
+Python'u `RESTORA_OCR_WORKER_PYTHON` ile gösterin. AMD/ROCm için: `requirements-rocm.txt`.
 
 ### 4. Uygulamanın Başlatılması
 ```bash
@@ -119,7 +124,8 @@ venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 venv\Scripts\python.exe -m pytest
 ```
 
-Testler Surya modellerini yüklemez (`tests/conftest.py`). Gerçek sayfalardan golden fixture üretmek için:
-`venv\Scripts\python.exe -m tests.tools.capture_layout_golden` (çıktı gitignore'dadır). Performans ölçümü için bkz. [`../benchmarks/README.md`](../benchmarks/README.md).
+Backend torch/Surya import etmez; `WorkerOcrEngine` testleri worker'ın protokol döngüsünü sahte bir
+OCR ile alt süreçte çalıştırır (`tests/infrastructure/fake_ocr_worker.py`). OCR'ın kendi testleri ve
+golden fixture'lar `../workers/surya/tests` altındadır. Performans ölçümü için bkz. [`../benchmarks/README.md`](../benchmarks/README.md).
 
 Yeni bir servis, OCR kütüphanesi veya veritabanı altyapısı entegre etmek için sadece `domain/interfaces` altında tanımlanan soyut arayüzü implemente etmeniz ve bunu `api/dependencies.py` üzerinden sisteme enjekte etmeniz yeterlidir.

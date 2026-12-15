@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-import asyncio, os, time
+import os, time
 from database import init_db
 from logger import log_manager
 from api.router import api_router
@@ -46,7 +46,11 @@ async def startup_event():
     """Initialize application on startup."""
     await log_manager.log("FastAPI: Application starting...", "backend")
 
-    from api.dependencies import get_recover_unfinished_pages_use_case, get_task_queue
+    from api.dependencies import (
+        get_ocr_engine,
+        get_recover_unfinished_pages_use_case,
+        get_task_queue,
+    )
 
     # Also ensure uploads exists here just in case logging needs it or logic
     if not os.path.exists(UPLOAD_DIR):
@@ -63,18 +67,11 @@ async def startup_event():
             f"System Error: Database initialization failed: {e}", "system"
         )
 
-    # Surya modelleri artık import sırasında değil, burada yüklenir (Aşama 2.1).
-    # Kuyruk ve kurtarılan sayfalar başlamadan önce hazır olmalı.
-    from infrastructure.ocr.surya_ocr_engine import SuryaOCREngine
-
-    await log_manager.log("System: Loading OCR models...", "system")
-    if await asyncio.to_thread(SuryaOCREngine.load_models):
-        await log_manager.log("System: OCR models loaded.", "system")
-    else:
-        await log_manager.log(
-            "System Error: OCR models could not be loaded; pages get an error text until restart.",
-            "system",
-        )
+    # OCR ayrı süreçte (workers/surya) çalışır; worker burada başlatılıp modelleri
+    # yükler (Aşama 2.3). Kuyruk ve kurtarılan sayfalar başlamadan önce hazır olmalı.
+    # Başarısızsa motor kendisi loglar; sayfalar hata alır ve sonraki sayfa
+    # worker'ı yeniden başlatmayı dener.
+    await get_ocr_engine().start()
 
     new_queue = get_task_queue()
     await new_queue.start()
@@ -98,7 +95,8 @@ async def shutdown_event():
     """Clean up on shutdown."""
     await log_manager.log("FastAPI: Application shutting down...", "backend")
 
-    from api.dependencies import get_task_queue
+    from api.dependencies import get_ocr_engine, get_task_queue
 
     new_queue = get_task_queue()
     await new_queue.stop()
+    await get_ocr_engine().stop()

@@ -5,9 +5,12 @@ host (today the FastAPI backend, later the Rust core) never loads torch.
 It speaks JSON-RPC 2.0 over stdin/stdout, one JSON object per line, as
 specified in [`contracts/ocr-worker.v1.json`](../../contracts/ocr-worker.v1.json).
 
-> **Transition (Aşama 2.2 → 2.3):** the backend still imports
-> `restora_surya` in-process through `SuryaOCREngine`. Step 2.3 replaces that
-> with a `WorkerOcrEngine` that starts this worker as a child process.
+The backend starts it itself (`backend/infrastructure/ocr/worker_ocr_engine.py`):
+on startup it launches the worker and sends `initialize`, sends each page as a
+`recognize_batch`, restarts the worker if it exits or stops answering `health`
+(retrying the page once), and forwards its log records to the UI log panel.
+The interpreter is `RESTORA_OCR_WORKER_PYTHON`, or the backend's own if unset;
+it needs this folder's requirements and torch.
 
 ## Layout
 
@@ -23,7 +26,7 @@ specified in [`contracts/ocr-worker.v1.json`](../../contracts/ocr-worker.v1.json
 ## Running
 
 Install torch for your GPU first (AMD/ROCm: see `backend/requirements-rocm.txt`),
-then `pip install -r requirements.txt`. From this folder:
+then `pip install -r requirements.txt`. To talk to it by hand, from this folder:
 
 ```powershell
 ..\..\backend\venv-gpu\Scripts\python.exe -m restora_surya

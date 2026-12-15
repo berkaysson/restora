@@ -1,17 +1,18 @@
 """Restora OCR pipeline'ı için aşama bazlı benchmark.
 
 Üretimdeki kod yolunu değiştirmeden çalıştırır: UploadDocumentUseCase ->
-AsyncProcessingQueue -> ProcessPageUseCase -> SuryaOCREngine -> SQLite/dosya sistemi.
+AsyncProcessingQueue -> ProcessPageUseCase -> WorkerOcrEngine (Surya worker süreci)
+-> SQLite/dosya sistemi.
 Aşama süreleri, gerçek fonksiyonların etrafına zamanlayıcı sarmalanarak ölçülür.
 Veritabanı ve dosyalar geçici bir klasörde tutulur; gerçek `restora.db` ve
 `uploads/` klasörüne dokunulmaz.
 
 Ölçülen aşamalar (sayfa başına):
     rasterize        PDF sayfasını PNG'ye çevirme (PdfiumRasterizer.rasterize_page)
-    ocr_total        SuryaOCREngine.process_page (aşağıdakilerin toplamı + kalan iş)
-      det_rec        Surya detection + recognition (rec_predictor çağrısı)
-      layout         Surya layout analizi (layout_predictor çağrısı)
-      grouping       _group_lines_into_blocks
+    ocr_total        OCR motorunun process_page'i (worker modunda IPC dahil)
+      det_rec        Surya detection + recognition (yalnızca --in-process)
+      layout         Surya layout analizi (yalnızca --in-process)
+      grouping       _group_lines_into_blocks (yalnızca --in-process)
     db.*             Repository çağrıları (yöntem bazında)
     json_write       page_XXX_ocr.json yazımı
     page_total       ProcessPageUseCase.execute (sayfanın uçtan uca süresi)
@@ -21,9 +22,12 @@ Kullanım (repo kökünden):
     # OCR yerine gerçek sayfa ortalamasında (~12 KB layout) sabit bir sonuç kullanılır.
     backend/venv/Scripts/python.exe benchmarks/run_benchmark.py benchmarks/samples/sample_20.pdf --no-ocr
 
-    # Gerçek OCR (Surya ve torch kurulu ortamda)
+    # Gerçek OCR, üretimdeki gibi worker sürecinde (Surya ve torch kurulu ortamda)
     python benchmarks/run_benchmark.py benchmarks/samples/sample_20.pdf --label gpu-baseline
     python benchmarks/run_benchmark.py kitap.pdf --pages 20 --concurrency 1
+
+    # OCR bu süreçte: Surya'nın aşama dökümü (det_rec/layout/grouping) ve tepe VRAM
+    python benchmarks/run_benchmark.py kitap.pdf --pages 4 --in-process
 
 Sonuçlar benchmarks/results/ altına .json ve .md olarak yazılır.
 """
@@ -178,7 +182,7 @@ def _limit_pages(pdf_path: Path, pages: Optional[int]) -> bytes:
     return buffer.getvalue()
 
 
-def _environment(no_ocr: bool) -> dict:
+def _environment(no_ocr: bool, worker_device: Optional[str] = None) -> dict:
     import psutil
 
     env = {
@@ -187,7 +191,7 @@ def _environment(no_ocr: bool) -> dict:
         "cpu": platform.processor() or platform.machine(),
         "cpu_count": os.cpu_count(),
         "ram_gb": round(psutil.virtual_memory().total / 1e9, 1),
-        "device": "none (--no-ocr)" if no_ocr else "cpu",
+        "device": "none (--no-ocr)" if no_ocr else worker_device or "cpu",
     }
     if not no_ocr:
         try:
@@ -245,6 +249,8 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
     storage = LocalFileStorage(base_dir=str(workdir / "uploads"))
     storage.save_json = stats.wrap_sync("json_write", storage.save_json)
 
+    worker_engine = None
+
     if args.no_ocr:
 
         layout, text = _synthetic_layout()
@@ -254,15 +260,32 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
                 return image_path, OCRResult(text, 0.9, 0.0), layout
 
         ocr_engine = NullOCREngine()
-    else:
-        from infrastructure.ocr.surya_ocr_engine import SuryaOCREngine
-        from restora_surya import models, ocr
+    elif args.in_process:
+        from infrastructure.ocr.worker_ocr_engine import page_from_worker
+        from restora_surya import models, ocr  # main() yükledi
 
         models.rec_predictor = stats.wrap_sync("det_rec", models.rec_predictor)
         if models.layout_predictor:
             models.layout_predictor = stats.wrap_sync("layout", models.layout_predictor)
         ocr._group_lines_into_blocks = stats.wrap_sync("grouping", ocr._group_lines_into_blocks)
-        ocr_engine = SuryaOCREngine()
+
+        class InProcessOCREngine(IOCREngine):
+            async def process_page(self, image_path):
+                text, layout = await ocr.run_ocr(image_path)
+                return (image_path, *page_from_worker(text, layout))
+
+        ocr_engine = InProcessOCREngine()
+    else:
+        from infrastructure.ocr.worker_ocr_engine import WorkerOcrEngine
+
+        worker_engine = WorkerOcrEngine(logger=logger)
+        start = time.perf_counter()
+        if not await worker_engine.start():
+            await worker_engine.stop()
+            raise SystemExit("HATA: OCR worker modelleri yükleyemedi (stderr'e bakın).")
+        args.model_load_s = time.perf_counter() - start
+        args.device = worker_engine.device
+        ocr_engine = worker_engine
     ocr_engine.process_page = stats.wrap_async("ocr_total", ocr_engine.process_page)
 
     async def process(job_id: str, page_number: int, file_path: str) -> None:
@@ -285,6 +308,8 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
     await queue.queue.join()
     wall = time.perf_counter() - start
     await queue.stop()
+    if worker_engine is not None:
+        await worker_engine.stop()
 
     document = repository.get_by_id(dto.id)
     statuses: Dict[str, int] = defaultdict(int)
@@ -325,7 +350,7 @@ def _markdown(report: dict) -> str:
     lines += [
         f"- Tarih: {report['timestamp']}",
         f"- Girdi: `{report['input']}` ({r['pages']} sayfa)",
-        f"- Mod: {'OCR yok (--no-ocr; sabit, gerçekçi boyutta sahte sonuç)' if report['no_ocr'] else 'Surya OCR'}, eşzamanlılık: {report['concurrency']}",
+        f"- Mod: {report['mode']}, eşzamanlılık: {report['concurrency']}",
         f"- Ortam: Python {env['python']}, {env['platform']}, {env['cpu_count']} çekirdek, "
         f"{env['ram_gb']} GB RAM, cihaz: {env['device']}"
         + (f", torch {env['torch']}" if "torch" in env else "")
@@ -367,26 +392,31 @@ def main() -> int:
     parser.add_argument("--pages", type=int, help="PDF'in yalnızca ilk N sayfasını kullan")
     parser.add_argument("--concurrency", type=int, default=2, help="Kuyruk worker sayısı (üretim: 2 × OCR batch; batch varsayılanı 1)")
     parser.add_argument("--no-ocr", action="store_true", help="Surya'yı yükleme; OCR'ı boş sonuçla geç")
+    parser.add_argument("--in-process", action="store_true", help="OCR'ı worker yerine bu süreçte çalıştır (aşama dökümü ve VRAM için)")
     parser.add_argument("--label", default=None, help="Sonuç dosyası etiketi")
     parser.add_argument("--keep", action="store_true", help="Geçici çalışma klasörünü silme")
     args = parser.parse_args()
     args.input = args.input.resolve()
 
+    if args.no_ocr and args.in_process:
+        parser.error("--no-ocr ve --in-process birlikte kullanılamaz")
     sys.path.insert(0, str(BACKEND))
     label = args.label or f"{args.input.stem}{'-no-ocr' if args.no_ocr else ''}"
+    args.model_load_s = None  # worker modunda _run_pipeline doldurur
+    args.device = None
 
-    model_load_s = None
-    if not args.no_ocr:
-        from infrastructure.ocr.surya_ocr_engine import SuryaOCREngine
+    if args.in_process:
+        sys.path.insert(0, str(ROOT / "workers" / "surya"))
+        from restora_surya import models
 
         start = time.perf_counter()
-        if not SuryaOCREngine.load_models():
+        if not models.load_models():
             print("HATA: Surya modelleri yüklenemedi.", file=sys.stderr)
             return 1
-        model_load_s = time.perf_counter() - start
+        args.model_load_s = time.perf_counter() - start
 
     torch_cuda = None
-    if not args.no_ocr:
+    if args.in_process:
         try:
             import torch
 
@@ -406,9 +436,14 @@ def main() -> int:
         "timestamp": datetime.now().isoformat(timespec="seconds"),
         "input": args.input.name,
         "no_ocr": args.no_ocr,
+        "mode": (
+            "OCR yok (--no-ocr; sabit, gerçekçi boyutta sahte sonuç)" if args.no_ocr
+            else "Surya OCR, bu süreçte (--in-process)" if args.in_process
+            else "Surya OCR, worker sürecinde"
+        ),
         "concurrency": args.concurrency,
-        "environment": _environment(args.no_ocr),
-        "model_load_s": model_load_s,
+        "environment": _environment(args.no_ocr, args.device),
+        "model_load_s": args.model_load_s,
         "peak_rss_mb": rss.peak / 1e6,
         "peak_vram_mb": torch_cuda.max_memory_allocated() / 1e6 if torch_cuda else None,
         "result": result,
