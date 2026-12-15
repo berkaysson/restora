@@ -4,5 +4,8 @@ python-multipart
 opencv-python
 pillow
 numpy
-surya-ocr
+# 0.20+ API'si farklı (surya.foundation yok); kod 0.17 API'sine göre yazıldı.
+surya-ocr==0.17.1
+# transformers 5 ile Surya 0.17 modelleri yüklenmiyor (pad_token_id hatası).
+transformers>=4.56.1,<5
 pypdfium2

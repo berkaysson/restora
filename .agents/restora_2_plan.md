@@ -93,7 +93,8 @@ Kurallar:
   - `tests/fixtures/layout_golden/`: elle hesaplanmış 7 sentetik vaka (repoda).
   - `tests/fixtures/layout_golden_local/`: `uploads/` klasöründeki 522 gerçek sayfadan yakalanan vakalar (kitap metni içerdiği için gitignore'da; `tests/tools/capture_layout_golden.py` ile yeniden üretilir).
   - `run_ocr` sonrası işleme, kayıtlı 522 sayfanın tamamını birebir yeniden üretiyor.
-- [ ] **Açık:** Surya ile GPU baseline'ı. Bu makinede Surya/torch/NVIDIA yok; GPU'lu makinede `BASELINE.md` §2 komutları çalıştırılmalı.
+- [ ] **Açık:** Surya ile GPU baseline'ı (`BASELINE.md` §2).
+- [x] **GPU ortamı (2026-12-15):** makineye AMD Radeon RX 9060 XT (16 GB, gfx1200) takıldı. `backend/venv-gpu` (Python 3.12) + AMD ROCm PyTorch 2.15.0+rocm10.2.0 (`backend/requirements-rocm.txt`). Kod değişmeden çalışıyor (`torch.cuda` ROCm'da da geçerli). İlk sayfa OCR'ı: model yükleme 6.6 s (ilk sefer indirme ile 156 s), ısınmış sayfa 14.5 s, tepe VRAM 7.6 GB. Bulunanlar: `surya-ocr` sabitlenmemişti ve 0.20+ API'si farklı → `==0.17.1` ve `transformers<5`; `make_sample_pdf.py` fontu Türkçe harfleri çizemiyor (hız ölçümünü etkilemez, doğruluk karşılaştırmasını etkiler).
 
 **Bitti sayılır:** `pytest` geçiyor (1108 test + 2 xfail; 1044 tanesi yerel golden vaka); `benchmarks/BASELINE.md` dosyasında OCR'sız referans var, GPU referansı bekleniyor.
 
@@ -196,7 +197,7 @@ Sunum katmanı geçişi:
 |---|---|---|
 | PyInstaller + CUDA torch paketi birkaç GB | Kurulum ve güncelleme boyutu | Runtime'lar ayrı indirilir; CPU sürümü varsayılan |
 | Surya modelleri ONNX'e sorunsuz çevrilemeyebilir | DirectML/WinML hedefi gecikir | Aşama 5'te prototip ve karar; PyTorch worker yedek olarak kalır |
-| ROCm Windows desteği yalnızca belirli kartlarda | Bazı AMD kartlar CPU'ya düşer | Hardware tespiti + açık uyarı + ileride DirectML |
+| ROCm Windows desteği yalnızca belirli kartlarda | Bazı AMD kartlar CPU'ya düşer | Hardware tespiti + açık uyarı + ileride DirectML. RX 9060 XT (gfx1200) doğrulandı; geliştirme makinesi AMD olduğu için CUDA yolu yerelde test edilemiyor |
 | Rust'a geçiş uzun sürer | Paralel iki backend bakımı | Strangler: her crate tek tek, golden testlerle; FastAPI kapandıkça silinir |
 | Veri klasörünün taşınması | Mevcut kullanıcı verisi | Tek seferlik, geri alınabilir taşıma + yedek |
 | Ajan kuralları Python'a özel (`.agents/rules/system.md`) | Rust kodunda tutarsızlık | Aşama 4 başında Rust/Tauri kural dosyası |
@@ -207,6 +208,7 @@ Sunum katmanı geçişi:
 2. E10 öne alınarak bitirildi. Test sırasında bulunan takılma da düzeltildi: ilerleme akışı bağlanmadan biten işlerde ekran "0 / N"de kalıyordu; artık bağlantı açılınca belge durumu bir kez sorgulanıyor (`useFileProcessing.watchProgress`). Hatalı sayfa da artık belgeyi bitiriyor: tüm sayfalar bitince belge `COMPLETED`, en az biri hatalıysa `FAILED`; frontend sağlam sayfaları gösterip kullanıcıyı uyarıyor, belge listeden yeniden açılınca yalnızca hatalı/eksik sayfalar tekrar işleniyor.
 
 Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok).
+GPU ortamı `backend/venv-gpu` (Python 3.12, ROCm; kurulum `requirements-rocm.txt` başında). Testler iki ortamda da geçiyor.
 Testler: `backend\venv\Scripts\python.exe -m pytest` (backend/ içinden). Benchmark örnekleri:
 `benchmarks/make_sample_pdf.py --pages 20|200`. A/B için önceki commit scratchpad'de `git worktree` ile açılıp
 iki taraf art arda 3'er kez çalıştırılır.

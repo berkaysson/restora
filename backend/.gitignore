@@ -1,6 +1,8 @@
 *.pyc
 __pycache__/
 venv/
+# AMD ROCm GPU ortamı (Python 3.12, bkz. requirements-rocm.txt)
+venv-gpu/
 .pytest_cache/
 # Yerel kitap içeriği taşır, repoya girmez (bkz. tests/tools/capture_layout_golden.py)
 tests/fixtures/layout_golden_local/
