@@ -1,6 +1,6 @@
 # Restora 2.0 Geçiş Planı (Güncel)
 
-> Durum: **Aşama 0 tamam (GPU baseline hariç) · Aşama 1 devam ediyor** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-14
+> Durum: **Aşama 0 tamam · Aşama 1 devam ediyor (son adım: 10. E5)** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-14
 > Hedef: Tamamen yerel çalışan, tek kurulum dosyasıyla dağıtılan, OCR motoru ve GPU üreticisinden bağımsız bir Windows masaüstü uygulaması.
 
 ## 0. Özet
@@ -93,7 +93,7 @@ Kurallar:
   - `tests/fixtures/layout_golden/`: elle hesaplanmış 7 sentetik vaka (repoda).
   - `tests/fixtures/layout_golden_local/`: `uploads/` klasöründeki 522 gerçek sayfadan yakalanan vakalar (kitap metni içerdiği için gitignore'da; `tests/tools/capture_layout_golden.py` ile yeniden üretilir).
   - `run_ocr` sonrası işleme, kayıtlı 522 sayfanın tamamını birebir yeniden üretiyor.
-- [ ] **Açık:** Surya ile GPU baseline'ı (`BASELINE.md` §2).
+- [x] **Surya GPU baseline'ı (2026-12-15, `BASELINE.md` §2):** ısınmış 1 worker 3.4 sayfa/dk, 2 worker 3.8 sayfa/dk (fark yok, OCR seri); `det_rec` sayfa süresinin ~%85'i; tepe VRAM 7.6 GB.
 - [x] **GPU ortamı (2026-12-15):** makineye AMD Radeon RX 9060 XT (16 GB, gfx1200) takıldı. `backend/venv-gpu` (Python 3.12) + AMD ROCm PyTorch 2.15.0+rocm10.2.0 (`backend/requirements-rocm.txt`). Kod değişmeden çalışıyor (`torch.cuda` ROCm'da da geçerli). İlk sayfa OCR'ı: model yükleme 6.6 s (ilk sefer indirme ile 156 s), ısınmış sayfa 14.5 s, tepe VRAM 7.6 GB. Bulunanlar: `surya-ocr` sabitlenmemişti ve 0.20+ API'si farklı → `==0.17.1` ve `transformers<5`; `make_sample_pdf.py` fontu Türkçe harfleri çizemiyor (hız ölçümünü etkilemez, doğruluk karşılaştırmasını etkiler).
 
 **Bitti sayılır:** `pytest` geçiyor (1108 test + 2 xfail; 1044 tanesi yerel golden vaka); `benchmarks/BASELINE.md` dosyasında OCR'sız referans var, GPU referansı bekleniyor.
@@ -125,7 +125,7 @@ Plandan çıkarılanlar (gerekçeli):
 Kalanlar (sırayla):
 - [ ] **10. E5:** Tek GPU worker + Surya'ya batch. **GPU baseline'ı gerektirir.**
 
-**Bitti sayılır:** Testler geçiyor; 20 ve 200 sayfalık benchmark'ta toplam süre ve en yüksek VRAM, baseline'la yan yana raporlanmış. Hedef ≥ %30 hızlanma; tutmazsa nedeni yazılır.
+**Bitti sayılır:** Testler geçiyor; 20 sayfalık GPU benchmark'ında toplam süre ve en yüksek VRAM, baseline'la yan yana raporlanmış (200 sayfa yalnızca `--no-ocr`; kullanıcı kararı 2026-12-15: GPU testleri birkaç dakikayı geçmez). Hedef ≥ %30 hızlanma; tutmazsa nedeni yazılır.
 
 ### Aşama 2: OCR worker'ın ayrılması
 **Amaç:** torch'u FastAPI'den çıkarmak ve OCR motorunu değiştirilebilir yapmak.
@@ -204,7 +204,7 @@ Sunum katmanı geçişi:
 
 ## 5. Hemen sonraki adım
 
-1. GPU'lu makinede Surya baseline'ı (`benchmarks/BASELINE.md` §2). Aşama 1'in son adımı (10. adım, E5) ve "bitti sayılır" ölçümü bunu bekliyor.
+1. ~~GPU baseline'ı~~ alındı. Sıradaki: **10. adım (E5)** tek GPU worker + Surya batch; ayrıca ROCm verimli attention bayrağı denenir. A/B 10–20 sayfa, ısınmış.
 2. E10 öne alınarak bitirildi. Test sırasında bulunan takılma da düzeltildi: ilerleme akışı bağlanmadan biten işlerde ekran "0 / N"de kalıyordu; artık bağlantı açılınca belge durumu bir kez sorgulanıyor (`useFileProcessing.watchProgress`). Hatalı sayfa da artık belgeyi bitiriyor: tüm sayfalar bitince belge `COMPLETED`, en az biri hatalıysa `FAILED`; frontend sağlam sayfaları gösterip kullanıcıyı uyarıyor, belge listeden yeniden açılınca yalnızca hatalı/eksik sayfalar tekrar işleniyor.
 
 Ortam notları: test/benchmark ortamı `backend/venv` (Python 3.15, `requirements-dev.txt`; Surya/torch yok).
