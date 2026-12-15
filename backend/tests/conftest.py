@@ -1,8 +1,8 @@
 """Ortak test kurulumu.
 
-Surya modelleri yalnızca `SuryaOCREngine.load_models()` çağrılınca yüklenir; testler
-bunu hiç çağırmaz, predictor'lar `None` kalır (gerektiğinde monkeypatch ile sahtesi
-konur). Böylece testler GPU/torch gerektirmez.
+OCR ayrı süreçte (workers/surya) çalışır; backend torch/Surya import etmez. Use case
+testleri `FakeOCREngine` kullanır; `WorkerOcrEngine` testleri gerçek protokol döngüsünü
+sahte bir OCR ile alt süreçte çalıştırır. Böylece testler GPU/torch gerektirmez.
 """
 
 from pathlib import Path

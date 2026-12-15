@@ -33,19 +33,23 @@ backend\venv\Scripts\python.exe benchmarks\run_benchmark.py benchmarks\samples\s
 # Gerçek Surya OCR ile
 backend\venv\Scripts\python.exe benchmarks\run_benchmark.py benchmarks\samples\sample_20.pdf --label gpu-c2
 backend\venv\Scripts\python.exe benchmarks\run_benchmark.py benchmarks\samples\sample_20.pdf --concurrency 1 --label gpu-c1
+
+# OCR bu süreçte: det_rec / layout / grouping dökümü ve tepe VRAM
+backend\venv\Scripts\python.exe benchmarks\run_benchmark.py benchmarks\samples\sample_20.pdf --pages 4 --in-process
 ```
 
 Script üretimdeki kod yolunu değiştirmeden çalıştırır
-(`UploadDocumentUseCase → AsyncProcessingQueue → ProcessPageUseCase → SuryaOCREngine`);
+(`UploadDocumentUseCase → AsyncProcessingQueue → ProcessPageUseCase → WorkerOcrEngine`, OCR
+Surya worker sürecinde);
 geçici bir DB ve klasör kullanır, gerçek `restora.db` ve `uploads/` klasörüne dokunmaz.
 
 | Aşama | Ölçülen şey |
 |---|---|
 | `rasterize` | PDF sayfasını PNG'ye çevirme (scale=3) |
-| `ocr_total` | `SuryaOCREngine.process_page` |
-| `det_rec` | Surya detection + recognition |
-| `layout` | Surya layout analizi |
-| `grouping` | `_group_lines_into_blocks` |
+| `ocr_total` | OCR motorunun `process_page`'i (worker modunda IPC dahil) |
+| `det_rec` | Surya detection + recognition (yalnızca `--in-process`) |
+| `layout` | Surya layout analizi (yalnızca `--in-process`) |
+| `grouping` | `_group_lines_into_blocks` (yalnızca `--in-process`) |
 | `db.*` | Repository çağrıları (yöntem bazında) |
 | `json_write` | `page_XXX_ocr.json` yazımı |
 | `page_total` | Bir sayfanın uçtan uca süresi |

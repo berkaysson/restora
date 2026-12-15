@@ -5,7 +5,7 @@ from infrastructure.queue.async_processing_queue import AsyncProcessingQueue
 from infrastructure.notifications.websocket_notification_service import (
     WebSocketNotificationService,
 )
-from infrastructure.ocr.surya_ocr_engine import SuryaOCREngine
+from infrastructure.ocr.worker_ocr_engine import WorkerOcrEngine
 from infrastructure.logging.websocket_logger import WebSocketLogger
 from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
 from application.use_cases.upload_document import UploadDocumentUseCase
@@ -49,10 +49,11 @@ def get_notification_service() -> WebSocketNotificationService:
     return _notification_service_instance
 
 
-def get_ocr_engine() -> SuryaOCREngine:
+def get_ocr_engine() -> WorkerOcrEngine:
+    """OCR runs in the Surya worker process; main.py starts and stops it."""
     global _ocr_engine_instance
     if _ocr_engine_instance is None:
-        _ocr_engine_instance = SuryaOCREngine()
+        _ocr_engine_instance = WorkerOcrEngine(logger=get_logger())
     return _ocr_engine_instance
 
 
@@ -88,7 +89,7 @@ def get_task_queue() -> AsyncProcessingQueue:
 
         _task_queue_instance = AsyncProcessingQueue(
             page_processor=process_page_callback,
-            max_concurrent=SuryaOCREngine.pipeline_workers,
+            max_concurrent=WorkerOcrEngine.pipeline_workers,
         )
     return _task_queue_instance
 
@@ -106,7 +107,7 @@ def get_upload_use_case(
 def get_process_page_use_case(
     repository: SqliteDocumentRepository = Depends(get_repository),
     storage: LocalFileStorage = Depends(get_storage),
-    ocr_engine: SuryaOCREngine = Depends(get_ocr_engine),
+    ocr_engine: WorkerOcrEngine = Depends(get_ocr_engine),
     notification_service: WebSocketNotificationService = Depends(
         get_notification_service
     ),

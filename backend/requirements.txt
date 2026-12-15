@@ -4,7 +4,6 @@ python-multipart
 opencv-python
 pillow
 numpy
-# Geçici (Aşama 2.2 → 2.3): backend OCR'ı hâlâ kendi sürecinde çalıştırıyor.
-# 2.3'te worker ayrı süreç olunca bu satır kalkar.
--r ../workers/surya/requirements.txt
+# OCR ayrı süreçte çalışır; Surya/torch bağımlılıkları workers/surya/requirements.txt
+# içinde. Worker'ın Python'u RESTORA_OCR_WORKER_PYTHON ile seçilir (varsayılan: bu).
 pypdfium2
