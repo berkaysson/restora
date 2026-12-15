@@ -2,8 +2,12 @@
 Surya OCR Model Management Module.
 
 This module handles the loading and lifecycle management of Surya OCR models.
-Models are loaded once at application startup and kept in memory for fast
-inference during requests.
+Models are loaded once, by an explicit ``load_models()`` call at startup, and
+kept in memory for fast inference during requests.
+
+Importing this module is cheap: it does not import torch or Surya. That lets
+tests, tools and (later) the OCR worker's ``initialize`` command decide when
+the ~2 GB of weights are loaded.
 
 Models loaded:
     - FoundationPredictor: Base model for feature extraction
@@ -12,28 +16,10 @@ Models loaded:
     - LayoutPredictor: Document layout analysis (headers, tables, etc.)
 
 Note:
-    Models are loaded automatically when this module is imported.
     GPU is preferred if available; falls back to CPU otherwise.
 """
 
 from .gpu_env import configure_gpu_env
-
-# Must run before torch performs its first attention call.
-configure_gpu_env()
-
-try:
-    from surya.foundation import FoundationPredictor
-    from surya.recognition import RecognitionPredictor
-    from surya.detection import DetectionPredictor
-    from surya.layout import LayoutPredictor
-    from surya.settings import settings
-except ImportError:
-    FoundationPredictor = None
-    RecognitionPredictor = None
-    DetectionPredictor = None
-    LayoutPredictor = None
-    print("CRITICAL ERROR: 'surya-ocr' library is outdated or missing modules.")
-    print("Please run: pip install --upgrade surya-ocr")
 
 #: Global instance of FoundationPredictor for shared feature extraction
 foundation_predictor = None
@@ -48,32 +34,49 @@ det_predictor = None
 layout_predictor = None
 
 
-def load_models() -> None:
-    """Load all Surya OCR models into memory.
+def models_loaded() -> bool:
+    """True once detection and recognition are ready (layout is optional)."""
+    return bool(foundation_predictor and rec_predictor and det_predictor)
+
+
+def load_models() -> bool:
+    """Load all Surya OCR models into memory, once.
 
     Initializes the global predictor instances for use throughout the
-    application. This function should be called once at startup.
+    application. Calling it again after a successful load does nothing.
 
-    The function attempts to use GPU (CUDA) if available. If GPU loading
+    The function attempts to use GPU (CUDA/ROCm) if available. If GPU loading
     fails, it may fall back to CPU depending on PyTorch configuration.
-
-    Models loaded:
-        - FoundationPredictor: Shared backbone model
-        - RecognitionPredictor: For reading text content
-        - DetectionPredictor: For finding text regions
-        - LayoutPredictor: For semantic document analysis
 
     Side Effects:
         Sets global variables: foundation_predictor, rec_predictor,
         det_predictor, layout_predictor
+
+    Returns:
+        True if the models are ready, False if Surya is missing or loading
+        failed (the error is printed, as before).
 
     Note:
         First-time execution will download model weights (~2GB).
         This may take several minutes depending on connection speed.
     """
     global foundation_predictor, rec_predictor, det_predictor, layout_predictor
-    if FoundationPredictor is None:
-        return
+    if models_loaded():
+        return True
+
+    # Must run before torch performs its first attention call.
+    configure_gpu_env()
+
+    try:
+        from surya.foundation import FoundationPredictor
+        from surya.recognition import RecognitionPredictor
+        from surya.detection import DetectionPredictor
+        from surya.layout import LayoutPredictor
+        from surya.settings import settings
+    except ImportError:
+        print("CRITICAL ERROR: 'surya-ocr' library is outdated or missing modules.")
+        print("Please run: pip install -r requirements.txt (surya-ocr==0.17.1)")
+        return False
 
     try:
         print("Loading Surya models...")
@@ -87,9 +90,7 @@ def load_models() -> None:
         )
 
         print("Surya models loaded successfully.")
+        return True
     except Exception as e:
         print(f"Model loading error (GPU/CPU issue): {e}")
-
-
-# Initialize models on import
-load_models()
+        return False

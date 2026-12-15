@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-import os, time
+import asyncio, os, time
 from database import init_db
 from logger import log_manager
 from api.router import api_router
@@ -61,6 +61,19 @@ async def startup_event():
     except Exception as e:
         await log_manager.log(
             f"System Error: Database initialization failed: {e}", "system"
+        )
+
+    # Surya modelleri artık import sırasında değil, burada yüklenir (Aşama 2.1).
+    # Kuyruk ve kurtarılan sayfalar başlamadan önce hazır olmalı.
+    from engine import models
+
+    await log_manager.log("System: Loading OCR models...", "system")
+    if await asyncio.to_thread(models.load_models):
+        await log_manager.log("System: OCR models loaded.", "system")
+    else:
+        await log_manager.log(
+            "System Error: OCR models could not be loaded; pages get an error text until restart.",
+            "system",
         )
 
     new_queue = get_task_queue()

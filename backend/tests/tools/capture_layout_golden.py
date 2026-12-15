@@ -16,7 +16,6 @@ import argparse
 import copy
 import json
 import sys
-import types
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -24,12 +23,7 @@ DEFAULT_OUT = BACKEND_DIR / "tests" / "fixtures" / "layout_golden_local"
 
 
 def _import_grouping():
-    # engine paketini import etmek Surya modellerini yükler; burada gerek yok.
-    stub = types.ModuleType("engine.models")
-    stub.foundation_predictor = stub.rec_predictor = stub.det_predictor = None
-    stub.layout_predictor = None
-    stub.load_models = lambda: None
-    sys.modules.setdefault("engine.models", stub)
+    # engine import'u modelleri yüklemez (load_models çağrılmadıkça).
     sys.path.insert(0, str(BACKEND_DIR))
     from engine.ocr import _group_lines_into_blocks
 
