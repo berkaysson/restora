@@ -6,8 +6,9 @@ object per line. Every page is its own ``recognize_batch`` request; several
 can be in flight at once and the worker's batcher decides how they share the
 GPU.
 
-- **Start:** :meth:`WorkerOcrEngine.start` launches the worker and sends
-  ``initialize`` (loads the models, takes seconds).
+- **Start:** :meth:`WorkerOcrEngine.start` launches the worker, sends
+  ``initialize`` (loads the models, takes seconds) and asks ``capabilities``
+  (batch limit, device), which the host sizes its queue by.
 - **Crash:** when the worker exits, every request in flight fails with
   :class:`WorkerCrashed`. The page is retried once on a fresh worker; a page
   that crashes that one too fails. Restarts are rate limited so a broken
@@ -40,6 +41,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from domain.interfaces import ILogger, IOCREngine
+from domain.value_objects.ocr_capabilities import OcrCapabilities
 from domain.value_objects.ocr_result import LayoutData, OCRResult, average_line_confidence
 from infrastructure.exceptions import OCREngineException
 
@@ -50,7 +52,6 @@ DEFAULT_WORKER_DIR = Path(__file__).resolve().parents[3] / "workers" / "surya"
 
 #: Interpreter for the worker; it needs Surya and torch (see workers/surya/README.md).
 PYTHON_ENV = "RESTORA_OCR_WORKER_PYTHON"
-BATCH_SIZE_ENV = "RESTORA_OCR_BATCH_SIZE"
 
 class WorkerCrashed(OCREngineException):
     """The worker process went away (or could not be started)."""
@@ -64,13 +65,16 @@ class WorkerError(OCREngineException):
         self.code = code
 
 
-def read_batch_size(environ=os.environ) -> int:
-    """Same setting the worker reads (it inherits the backend's environment)."""
-    try:
-        value = int(environ.get(BATCH_SIZE_ENV, "1"))
-    except ValueError:
-        return 1
-    return max(value, 1)
+def capabilities_from_worker(result: dict) -> OcrCapabilities:
+    """Turn a worker ``capabilities`` result into the domain object."""
+    languages = result.get("languages")
+    return OcrCapabilities(
+        engine=result["engine"],
+        engine_version=result.get("engine_version"),
+        max_batch=result["max_batch"],
+        device=result.get("device"),
+        languages=tuple(languages) if languages is not None else None,
+    )
 
 
 def page_from_worker(text: str, layout: dict) -> Tuple[OCRResult, LayoutData]:
@@ -247,13 +251,6 @@ class WorkerProcess:
 class WorkerOcrEngine(IOCREngine):
     """IOCREngine backed by the Surya worker process."""
 
-    #: Pages the worker gets in one Surya call (it reads the same setting).
-    batch_size = read_batch_size()
-
-    #: Pages the queue keeps in flight so the GPU stays busy: while one batch
-    #: runs, the next batch's pages are being rasterized. 2 with batch 1.
-    pipeline_workers = 2 * batch_size
-
     def __init__(
         self,
         logger: Optional[ILogger] = None,
@@ -296,7 +293,7 @@ class WorkerOcrEngine(IOCREngine):
         self._starting: Optional[asyncio.Task] = None
         self._monitor: Optional[asyncio.Task] = None
         self._stopping = False
-        self.device: Optional[str] = None
+        self._capabilities: Optional[OcrCapabilities] = None
 
     # -- lifecycle -------------------------------------------------------------
 
@@ -369,7 +366,8 @@ class WorkerOcrEngine(IOCREngine):
         started = time.perf_counter()
         try:
             worker.start()
-            result = await worker.call("initialize")
+            await worker.call("initialize")
+            capabilities = capabilities_from_worker(await worker.call("capabilities"))
         except BaseException as error:
             # No half-ready worker stays around (it would hold GPU memory).
             self._worker = None
@@ -380,7 +378,7 @@ class WorkerOcrEngine(IOCREngine):
                 )
             raise
         self._ready = True
-        self.device = (result or {}).get("device")
+        self._capabilities = capabilities
         await self._log(
             f"System: OCR worker ready in {time.perf_counter() - started:.1f} s "
             f"(pid {worker.pid}, {self.device or 'unknown device'}).",
@@ -412,6 +410,20 @@ class WorkerOcrEngine(IOCREngine):
                 worker.kill()  # pages in flight fail over to a new worker
             except OCREngineException:
                 pass  # it has exited: the exit callback logs it
+
+    @property
+    def device(self) -> Optional[str]:
+        return self._capabilities.device if self._capabilities else None
+
+    async def capabilities(self) -> OcrCapabilities:
+        """What the running worker reported; starts it if it has not run yet.
+
+        Raises:
+            OCREngineException: No worker could be started.
+        """
+        if self._capabilities is None:
+            await self._ensure_worker()
+        return self._capabilities
 
     # -- OCR -------------------------------------------------------------------
 

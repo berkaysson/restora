@@ -12,7 +12,8 @@ depends on its file name:
     anything else succeeds at once: text = the path the worker got
 
 "Once" is remembered in a marker file (FAKE_OCR_MARKER), so it survives the
-restart. FAKE_OCR_INIT_FAIL=1 makes initialize fail.
+restart. FAKE_OCR_INIT_FAIL=1 makes initialize fail; FAKE_OCR_MAX_BATCH sets
+the batch limit capabilities reports (default 1).
 """
 
 import asyncio
@@ -77,7 +78,7 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     models = SimpleNamespace(load_models=load_models, models_loaded=lambda: _loaded)
-    ocr = SimpleNamespace(OCR_BATCH_SIZE=1, run_ocr=run_ocr)
+    ocr = SimpleNamespace(OCR_BATCH_SIZE=int(os.environ.get("FAKE_OCR_MAX_BATCH", "1")), run_ocr=run_ocr)
     code = asyncio.run(
         serve(protocol_in, protocol_out, models=models, ocr=ocr, device=lambda: "fake")
     )

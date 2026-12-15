@@ -18,6 +18,7 @@ from domain.interfaces import (
     ITaskQueue,
 )
 from domain.value_objects.document_status import DocumentStatus
+from domain.value_objects.ocr_capabilities import OcrCapabilities
 from domain.value_objects.ocr_result import LayoutData, OCRResult
 
 
@@ -176,3 +177,6 @@ class FakeOCREngine(IOCREngine):
             raise self.error
         result = OCRResult(text=self.text, confidence=self.confidence, processing_time=0.0)
         return image_path, result, self.layout
+
+    async def capabilities(self) -> OcrCapabilities:
+        return OcrCapabilities(engine="fake", engine_version=None, max_batch=1, device="cpu")

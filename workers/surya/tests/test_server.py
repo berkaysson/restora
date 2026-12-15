@@ -103,6 +103,7 @@ def test_capabilities_before_initialize():
         "engine": "surya",
         "engine_version": response["result"]["engine_version"],
         "max_batch": 3,
+        "languages": None,
         "models_loaded": False,
         "device": None,
     }

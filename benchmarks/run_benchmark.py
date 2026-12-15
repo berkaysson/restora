@@ -221,6 +221,7 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
     from application.use_cases.process_page import ProcessPageUseCase
     from application.use_cases.upload_document import UploadDocumentUseCase
     from domain.interfaces import IOCREngine
+    from domain.value_objects.ocr_capabilities import OcrCapabilities
     from domain.value_objects.ocr_result import LayoutData, OCRResult
     from infrastructure.database.sqlite_document_repository import SqliteDocumentRepository
     from infrastructure.logging.websocket_logger import WebSocketLogger
@@ -259,6 +260,9 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
             async def process_page(self, image_path):
                 return image_path, OCRResult(text, 0.9, 0.0), layout
 
+            async def capabilities(self):
+                return OcrCapabilities("none", None, max_batch=1, device=None)
+
         ocr_engine = NullOCREngine()
     elif args.in_process:
         from infrastructure.ocr.worker_ocr_engine import page_from_worker
@@ -274,7 +278,12 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
                 text, layout = await ocr.run_ocr(image_path)
                 return (image_path, *page_from_worker(text, layout))
 
+            async def capabilities(self):
+                return OcrCapabilities("surya", None, max_batch=ocr.OCR_BATCH_SIZE, device=None)
+
         ocr_engine = InProcessOCREngine()
+        if args.concurrency is None:
+            args.concurrency = 2 * ocr.OCR_BATCH_SIZE
     else:
         from infrastructure.ocr.worker_ocr_engine import WorkerOcrEngine
 
@@ -285,8 +294,12 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
             raise SystemExit("HATA: OCR worker modelleri yükleyemedi (stderr'e bakın).")
         args.model_load_s = time.perf_counter() - start
         args.device = worker_engine.device
+        if args.concurrency is None:
+            args.concurrency = (await worker_engine.capabilities()).pages_in_flight
         ocr_engine = worker_engine
     ocr_engine.process_page = stats.wrap_async("ocr_total", ocr_engine.process_page)
+    if args.concurrency is None:  # --no-ocr
+        args.concurrency = 2
 
     async def process(job_id: str, page_number: int, file_path: str) -> None:
         use_case = ProcessPageUseCase(
@@ -390,7 +403,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Restora OCR pipeline benchmark'ı")
     parser.add_argument("input", type=Path, help="PDF veya görsel dosyası")
     parser.add_argument("--pages", type=int, help="PDF'in yalnızca ilk N sayfasını kullan")
-    parser.add_argument("--concurrency", type=int, default=2, help="Kuyruk worker sayısı (üretim: 2 × OCR batch; batch varsayılanı 1)")
+    parser.add_argument("--concurrency", type=int, default=None, help="Kuyruk genişliği; varsayılan üretimdeki gibi motorun bildirdiği 2 × batch (batch varsayılanı 1)")
     parser.add_argument("--no-ocr", action="store_true", help="Surya'yı yükleme; OCR'ı boş sonuçla geç")
     parser.add_argument("--in-process", action="store_true", help="OCR'ı worker yerine bu süreçte çalıştır (aşama dökümü ve VRAM için)")
     parser.add_argument("--label", default=None, help="Sonuç dosyası etiketi")
