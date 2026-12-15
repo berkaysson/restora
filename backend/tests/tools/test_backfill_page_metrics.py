@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -41,6 +42,8 @@ def _run(db, *extra):
     return subprocess.run(
         [sys.executable, str(SCRIPT), "--db", str(db), *extra],
         capture_output=True, text=True, encoding="utf-8", check=True,
+        # Python < 3.15 Windows'ta çıktıyı yerel kod sayfasıyla yazar; UTF-8'e zorla.
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     ).stdout
 
 
