@@ -107,6 +107,8 @@ The frontend provides a user interface to upload pages and view OCR results.
     ```
     The application will run at `http://localhost:5173`.
 
+To run it in a desktop window instead, see [apps/desktop](apps/desktop/README.md).
+
 ---
 
 ## 📂 Project Structure

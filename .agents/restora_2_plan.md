@@ -1,6 +1,6 @@
 # Restora 2.0 Geçiş Planı (Güncel)
 
-> Durum: **Aşama 0, 1 ve 2 tamam** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-15
+> Durum: **Aşama 0, 1 ve 2 tamam** · Branch: `feature/restora-2-phase-1` · Güncelleme: 2026-12-27
 > Hedef: Tamamen yerel çalışan, tek kurulum dosyasıyla dağıtılan, OCR motoru ve GPU üreticisinden bağımsız bir Windows masaüstü uygulaması.
 
 ## 0. Özet
@@ -151,7 +151,7 @@ Hedef maddeler:
 
 - [x] **E10** (öne alındı, `fe3497f` + sonraki commit): ayrı bir `transport` modülü yerine mevcut katmanlar kullanıldı (kullanıcı kararı: "api ve services yeter"). `BASE_URL` yalnızca `api/client.ts`'te okunuyor (`toWebSocketUrl`, `toAssetUrl`); WebSocket'ler `RealtimeService`, resim adresleri `DocumentsQueryService.pageImageUrl`, iptal `OcrActionService.cancelDocument`. Kullanılmayan `LEGACY` adresleri ve `DocumentService` silindi. Tauri'de değişecek tek yer `api/client.ts`.
 - [x] **3.1a** Monorepo düzeni: `frontend/` → `apps/frontend/` (yalnızca taşıma, kod değişikliği yok).
-- [ ] **3.1b** `apps/desktop/` (Tauri 2, `src-tauri`) iskeleti.
+- [x] **3.1b** `apps/desktop/` (Tauri 2, `src-tauri`) iskeleti. Dev penceresi ve gömülü frontend'li debug exe, elle başlatılan backend ile denendi (belge listesi, sayfa görseli, WebSocket'ler). İkon hâlâ Tauri'nin varsayılanı; NSIS paketi henüz denenmedi.
 - [ ] FastAPI backend PyInstaller ile `restora-api.exe` olur ve Tauri **sidecar** olarak çalışır. Port dinamik seçilir, frontend'e Tauri komutuyla iletilir.
 - [ ] Surya worker ayrı bir sidecar olur (`surya-worker.exe`). Backend onu Tauri'nin verdiği yoldan başlatır.
 - [ ] Açılışta kısa bir GPU ısınma koşusu: ROCm yeni şekilleri ilk kez görünce derliyor; ısınmamış ilk belge ~%70 yavaş (bkz. `PROGRESS.md` 10b).
