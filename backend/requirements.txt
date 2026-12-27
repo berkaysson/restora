@@ -1,5 +1,7 @@
 fastapi
 uvicorn
+# uvicorn WebSocket için bunu ister; yoksa /ws/* 404 döner ve ilerleme arayüze ulaşmaz.
+websockets
 python-multipart
 opencv-python
 pillow
