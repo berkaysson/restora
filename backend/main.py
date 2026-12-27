@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-import os, time
+import asyncio, os, time
 from database import init_db
 from logger import log_manager
 from api.router import api_router
@@ -40,6 +40,36 @@ async def log_requests(request: Request, call_next):
     return response
 
 
+#: Starts OCR and then the queue; see start_processing.
+_processing_start: asyncio.Task | None = None
+
+
+async def start_processing(ocr_engine, task_queue) -> None:
+    """Load the OCR models, then let the queue work on the pages.
+
+    Runs in the background: the API serves requests meanwhile, and pages
+    uploaded before the models are ready wait in the queue.
+    """
+    # OCR ayrı süreçte (workers/surya) çalışır; worker burada başlatılıp modelleri
+    # yükler (Aşama 2.3). Başarısızsa motor kendisi loglar; sayfalar hata alır ve
+    # sonraki sayfa worker'ı yeniden başlatmayı dener.
+    # Kuyruk genişliği motorun bildirdiği batch limitinden gelir (Aşama 2.4).
+    width = None
+    try:
+        if await ocr_engine.start():
+            capabilities = await ocr_engine.capabilities()
+            width = capabilities.pages_in_flight
+            await log_manager.log(
+                f"System: OCR engine {capabilities.engine} {capabilities.engine_version or ''} "
+                f"on {capabilities.device or 'unknown device'}, batch {capabilities.max_batch}; "
+                f"queue keeps {width} pages in flight.",
+                "system",
+            )
+    except Exception as e:
+        await log_manager.log(f"System Error: OCR engine failed to start: {e}", "system")
+    await task_queue.start(width)
+
+
 # Startup and Shutdown Events
 @app.on_event("startup")
 async def startup_event():
@@ -50,7 +80,6 @@ async def startup_event():
         get_ocr_engine,
         get_recover_unfinished_pages_use_case,
         get_task_queue,
-        set_task_queue_width,
     )
 
     # Also ensure uploads exists here just in case logging needs it or logic
@@ -68,24 +97,8 @@ async def startup_event():
             f"System Error: Database initialization failed: {e}", "system"
         )
 
-    # OCR ayrı süreçte (workers/surya) çalışır; worker burada başlatılıp modelleri
-    # yükler (Aşama 2.3). Kuyruk ve kurtarılan sayfalar başlamadan önce hazır olmalı.
-    # Başarısızsa motor kendisi loglar; sayfalar hata alır ve sonraki sayfa
-    # worker'ı yeniden başlatmayı dener.
-    # Kuyruk genişliği motorun bildirdiği batch limitinden gelir (Aşama 2.4).
-    ocr_engine = get_ocr_engine()
-    if await ocr_engine.start():
-        capabilities = await ocr_engine.capabilities()
-        set_task_queue_width(capabilities.pages_in_flight)
-        await log_manager.log(
-            f"System: OCR engine {capabilities.engine} {capabilities.engine_version or ''} "
-            f"on {capabilities.device or 'unknown device'}, batch {capabilities.max_batch}; "
-            f"queue keeps {capabilities.pages_in_flight} pages in flight.",
-            "system",
-        )
-
-    new_queue = get_task_queue()
-    await new_queue.start()
+    global _processing_start
+    _processing_start = asyncio.create_task(start_processing(get_ocr_engine(), get_task_queue()))
 
     # Önceki oturumda yarım kalan sayfaları yeniden kuyruğa al (E8)
     if db_ready:
@@ -108,6 +121,10 @@ async def shutdown_event():
 
     from api.dependencies import get_ocr_engine, get_task_queue
 
+    # Modeller hâlâ yükleniyorsa kuyruk kapanıştan sonra başlamasın
+    if _processing_start is not None:
+        _processing_start.cancel()
+        await asyncio.gather(_processing_start, return_exceptions=True)
     new_queue = get_task_queue()
     await new_queue.stop()
     await get_ocr_engine().stop()

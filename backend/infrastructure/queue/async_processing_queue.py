@@ -79,8 +79,15 @@ class AsyncProcessingQueue(ITaskQueue):
                     f"Queue: Cancelled running subtasks for job {job_id}", "backend"
                 )
 
-    async def start(self) -> None:
-        """Kuyruk worker'larını başlatır."""
+    async def start(self, max_concurrent: Optional[int] = None) -> None:
+        """Kuyruk worker'larını başlatır. Daha önce eklenen sayfalar sırada bekler.
+
+        Args:
+            max_concurrent: Verilirse worker sayısını değiştirir (OCR motorunun
+                            batch limiti ancak motor hazır olunca bilinir).
+        """
+        if max_concurrent is not None:
+            self.max_concurrent = max(max_concurrent, 1)
         self.processing = True
         await log_manager.log(
             f"Queue: Starting {self.max_concurrent} concurrent workers", "backend"

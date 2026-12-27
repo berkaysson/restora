@@ -21,7 +21,7 @@ export const StartupScreen = ({ error }: StartupScreenProps) => (
         <span className="loading loading-spinner loading-lg text-primary"></span>
         <h1 className="text-lg font-semibold">Restora hazırlanıyor</h1>
         <p className="text-sm text-base-content/60">
-          OCR modelleri yükleniyor, bu yarım dakika kadar sürebilir.
+          Bu birkaç saniye sürebilir.
         </p>
       </>
     )}

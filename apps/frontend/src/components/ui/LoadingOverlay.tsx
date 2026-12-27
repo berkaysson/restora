@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { useLogs } from "../../context/LogContext";
 import { X, CheckCircle2 } from "lucide-react";
+import { WaitingForOcr } from "./WaitingForOcr";
 
 interface LoadingOverlayProps {
   isOpen: boolean;
@@ -85,6 +86,8 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
               value={progress}
               max="100"
             ></progress>
+            {/* Yüklenen belge, OCR modelleri hazır olana kadar sırada bekler */}
+            {!isCompleted && totalPages > 0 && <WaitingForOcr />}
           </div>
 
           {/* Logs Console */}

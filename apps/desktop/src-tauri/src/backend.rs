@@ -52,7 +52,8 @@ impl Backend {
         }
     }
 
-    /// Blocks until the backend is ready (its models are loaded) or has failed.
+    /// Blocks until the backend serves requests or has failed. The OCR models
+    /// load after that, in the background.
     pub fn wait_for_url(&self) -> Result<String, String> {
         self.url.wait().clone()
     }

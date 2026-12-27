@@ -4,8 +4,9 @@ Tauri 2 shell that shows `apps/frontend` in a native window and runs the
 backend (`restora-api.exe`) for as long as the window is open.
 
 - `src-tauri/src/backend.rs` starts the exe. The exe takes a free port and
-  prints it once the OCR models are loaded; the frontend waits for that through
-  the `backend_url` command and shows a startup screen meanwhile.
+  prints it once it serves requests; the frontend waits for that through the
+  `backend_url` command and shows a startup screen meanwhile. The OCR models
+  load in the background after that; pages uploaded earlier wait for them.
 - Closing the window closes the exe's stdin, which makes it shut down along
   with the OCR worker. This also happens if the app crashes.
 

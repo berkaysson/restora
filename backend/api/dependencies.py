@@ -28,11 +28,6 @@ _ocr_engine_instance = None
 _logger_instance = None
 _rasterizer_instance = None
 
-#: Pages the queue keeps in flight. Set from the OCR engine's capabilities at
-#: startup (main.py); 2 suits an engine that reads one page at a time.
-_task_queue_width = 2
-
-
 def get_repository() -> SqliteDocumentRepository:
     global _repository_instance
     if _repository_instance is None:
@@ -76,15 +71,8 @@ def get_rasterizer() -> PdfiumRasterizer:
     return _rasterizer_instance
 
 
-def set_task_queue_width(width: int) -> None:
-    """Size the queue; only before it is created (at startup)."""
-    global _task_queue_width
-    if _task_queue_instance is not None:
-        raise RuntimeError("The task queue already exists; set its width before creating it")
-    _task_queue_width = max(int(width), 1)
-
-
 def get_task_queue() -> AsyncProcessingQueue:
+    """Takes pages at once; main.py starts working on them when OCR is ready."""
     global _task_queue_instance
     if _task_queue_instance is None:
 
@@ -100,10 +88,7 @@ def get_task_queue() -> AsyncProcessingQueue:
             )
             await use_case.execute(job_id, page_number, file_path)
 
-        _task_queue_instance = AsyncProcessingQueue(
-            page_processor=process_page_callback,
-            max_concurrent=_task_queue_width,
-        )
+        _task_queue_instance = AsyncProcessingQueue(page_processor=process_page_callback)
     return _task_queue_instance
 
 
