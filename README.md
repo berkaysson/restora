@@ -11,6 +11,7 @@ leave the machine.
 - **Editor** with the text at its place on the page; words the OCR was unsure
   about are highlighted, and page parts can be hidden for one page or all
 - **PDF export**, searchable, in the original layout or as flowing text, for all pages or a range
+- **English and Turkish** interface; English unless you choose otherwise
 - **Long documents** are processed page by page in the background; unfinished
   pages continue after a restart
 - Runs on an AMD Radeon RX 9060 (XT) or, much more slowly, on the CPU; a

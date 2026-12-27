@@ -58,6 +58,7 @@ This is the frontend for **Restora**, an AI-powered project for digitizing, rest
 
 - `src/components`: UI components like `FileList` and `Logs`.
 - `src/context`: React Context for managing global states (e.g., Log stream).
+- `src/i18n`: Every interface text in English and Turkish (`messages.ts`), and the chosen language, kept in `localStorage`. Do not write texts into components.
 - `src/types`: TypeScript interfaces for OCR data and application state.
 - `src/App.tsx`: Main application logic and layout.
 - `src/index.css`: TailwindCSS directives and global styles.
