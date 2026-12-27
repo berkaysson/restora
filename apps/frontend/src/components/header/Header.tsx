@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Scan, FolderOpen, Upload, Trash2, Moon, Sun } from "lucide-react";
+import {
+  Scan,
+  FolderOpen,
+  Upload,
+  Trash2,
+  Moon,
+  Sun,
+  PanelTopClose,
+} from "lucide-react";
 import type { PageData } from "../../types";
 import { useLayout } from "../../context/LayoutContext";
 import { useAnalysis } from "../../context/AnalysisContext";
@@ -19,7 +27,7 @@ export const Header: React.FC<HeaderProps> = ({
   onUpload,
   onClear,
 }) => {
-  const { setCurrentPage, isHeaderCompact } = useLayout();
+  const { setCurrentPage, isHeaderCompact, setIsHeaderCompact } = useLayout();
   const { setSelectedIndex } = useAnalysis();
 
   const handleClear = () => {
@@ -54,6 +62,14 @@ export const Header: React.FC<HeaderProps> = ({
       >
         {/* Logo Section */}
         <div className="flex items-center gap-3 cursor-default select-none group">
+          <button
+            onClick={() => setIsHeaderCompact(true)}
+            className="btn btn-sm btn-circle btn-ghost text-base-content/60 hover:text-base-content hover:bg-base-content/10"
+            title="Başlığı Gizle"
+            aria-label="Toggle Compact Mode"
+          >
+            <PanelTopClose className="w-4 h-4" />
+          </button>
           <div className="flex items-center justify-center p-2 transition-colors rounded-xl bg-primary/10 text-primary group-hover:bg-primary/20">
             <Scan className="w-6 h-6" />
           </div>
