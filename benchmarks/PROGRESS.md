@@ -148,3 +148,20 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
 | Boş sayfayla ısınma | 4.6 s |
 | 6 satırlı sayfayla ısınma | 4.2 s |
 | Uygulanan hâli: hemen istenen sayfa / 25 s sonra istenen sayfa | 23.3 s / 4.4 s |
+
+### 3.6–3.9: indirilen paketler ve kurulum (2026-12-27, RX 9060 XT)
+
+| Paket | İndirme | Diskte |
+|---|---:|---:|
+| Kurulum dosyası | 24 MB | 64 MB |
+| `surya-rocm-gfx1200` (zstd 15) | 951 MB | 2.5 GB |
+| `surya-cpu` | 218 MB | 683 MB |
+| Surya modelleri | 2.96 GB | 2.96 GB |
+
+- ROCm paketi yerel sunucudan indirme, doğrulama ve açma dahil ~17 s'de kuruldu.
+- Oturum başındaki kodla (`016f176`) aynı 3 sayfa: metin, satır güveni ve blok etiketleri birebir
+  aynı; ısınmış süreler aynı (7.2 / 7.1 / 3.5 s). İlk sayfa 23.5 → 7.3 s (bu sayfa ısınınca 7.2 s).
+- CPU paketi iki sayfada GPU ile birebir aynı metni verdi; yoğun sayfa 117 s (GPU 7.1 s), 6.2 GB RAM.
+- OCR'sız akış (`--no-ocr`, 20 sayfa, ikişer koşu): sayfa toplamı 6.36 / 6.40 → 6.74 / 6.27 s (fark gürültü).
+- pypdfium2 4.30 (`venv-gpu`) ile 5.15 (`venv`, exe) sayfayı çok az farklı çiziyor (piksellerin
+  %0.9'u, en çok 3/255): güven puanı üçüncü basamakta oynuyor, metin aynı.

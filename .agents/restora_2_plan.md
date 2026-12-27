@@ -155,11 +155,13 @@ Hedef maddeler:
 - [x] **3.2** FastAPI backend PyInstaller ile `restora-api.exe` (klasör paketi, 55 MB) oldu; Tauri başlatıp durduruyor. Boş portu exe kendisi alıp hazır olunca stdout'a yazıyor, frontend adresi `backend_url` komutuyla alıyor; modeller yüklenirken hazırlık ekranı var. Pencere kapanınca ya da çökünce stdin kapanıyor, backend ve worker da kapanıyor (~1–2 s). İkinci açılış mevcut pencereyi öne getiriyor. Şimdilik worker `backend/venv-gpu`'dan, veri `backend/`'den geliyor (yollar derleme sırasında repodan alınır; worker 3.3'te exe oldu).
 - [x] **3.3** Surya worker `surya-worker.exe` oldu (`workers/surya/surya-worker.spec`, 2.5 GB, yalnızca gfx1200; ölçümler `PROGRESS.md`). Backend onu Tauri'nin verdiği yoldan (`RESTORA_OCR_WORKER_EXE`) başlatıyor; çalışan uygulamada Python süreci kalmadı. Paket şimdilik `workers/surya/dist`'ten çalışıyor.
 - [x] **3.4** OCR modelleri arka planda yükleniyor (kullanıcı isteği): API 1.6 s'de hazır (önceden 11–31 s), pencere hemen kullanılabiliyor. Model yüklenirken eklenen sayfalar kuyrukta bekliyor (`main.start_processing`), ilerleme ekranı bunu söylüyor; iptal bu sırada da çalışıyor.
-- [ ] Worker paketi installer'a gömülmez; karta uygun paket ilk açılışta indirilir (sıkıştırılmış ~875 MB).
+- [x] **3.6** Worker paketi installer'a gömülmez; karta uygun paket ilk açılışta indirilir (`worker_package.py`, `workers/surya/pack.py`): RX 9060 (XT) için ROCm 951 MB, diğer her makine için CPU 218 MB. **Kalan:** arşivleri `worker_packages.json`'daki GitHub release'ine (`ocr-worker-v1`) yüklemek; o zamana kadar kurulu uygulama OCR motorunu indiremez.
 - [x] **3.5** (ilk gerçek sayfa 23.3 → 4.4 s, bkz. `PROGRESS.md`) Açılışta kısa bir GPU ısınma koşusu: ROCm yeni şekilleri ilk kez görünce derliyor; ısınmamış ilk belge ~%70 yavaş (bkz. `PROGRESS.md` 10b). 3.3'te görüldü: ilk sayfanın ~25 s'lik maliyeti her açılışta ödeniyor.
-- [ ] Model ağırlıkları installer'a gömülmez. İlk açılışta ilerleme göstergesiyle `%LOCALAPPDATA%/Restora/models` klasörüne indirilir.
-- [ ] Veri klasörü (DB + uploads) `%APPDATA%/Restora` altına taşınır; eski `backend/restora.db` için tek seferlik taşıma yapılır.
-- [ ] NSIS installer; CPU runtime varsayılan, CUDA runtime ayrıca indirilir.
+- [x] **3.7** (yarım kalan indirme kaldığı yerden sürüyor; `restora_surya/download.py`) Model ağırlıkları installer'a gömülmez. İlk açılışta ilerleme göstergesiyle `%LOCALAPPDATA%/Restora/models` klasörüne indirilir.
+- [x] **3.8** Kurulu uygulamada veri klasörü (DB + uploads) `%APPDATA%/Restora`. Geliştirme (debug) derlemesi `backend/`'i kullanmaya devam eder. Eski `backend/restora.db` taşınmadı: içinde yalnızca test verisi var (kullanıcı, 2026-12-27) ve eski sürüm kimseye dağıtılmadı.
+- [x] **3.9** NSIS installer (24 MB, Türkçe, yönetici izni istemez). Kurulum, güncelleme ve kaldırma denendi; kaldırınca motor ve modeller silinir, belgeler kalır (`nsis/hooks.nsh`).
+- [ ] CUDA paketi: denenecek NVIDIA kart yok; bu kartlar şimdilik CPU paketini alır.
+- [ ] Uygulama ikonu hâlâ Tauri'nin varsayılanı; kurulum dosyası imzasız (SmartScreen uyarır). Python kurulu olmayan başka bir makinede denenmedi.
 
 **Bitti sayılır:** Python veya Node kurulu olmayan temiz bir Windows makinede installer → açılış → PDF yükleme → OCR → PDF export akışı çalışıyor.
 

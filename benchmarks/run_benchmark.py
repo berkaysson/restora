@@ -260,6 +260,11 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
             async def process_page(self, image_path):
                 return image_path, OCRResult(text, 0.9, 0.0), layout
 
+            def status(self):
+                from domain.value_objects.ocr_engine_status import OcrEngineStatus
+
+                return OcrEngineStatus("ready", "cpu")
+
             async def capabilities(self):
                 return OcrCapabilities("none", None, max_batch=1, device=None)
 
