@@ -12,8 +12,10 @@ import { usePdfExport } from "../hooks/usePdfExport";
 import { PdfExportDialog } from "./modals/PdfExportDialog";
 import { PanelTopOpen } from "lucide-react";
 import { useState } from "react";
+import { useMessages } from "../i18n";
 
 export const MainLayout = () => {
+  const t = useMessages();
   const {
     leftPanelWidth,
     isFileListOpen,
@@ -62,7 +64,7 @@ export const MainLayout = () => {
         <button
           onClick={() => setIsHeaderCompact(false)}
           className="fixed top-2 left-2 z-60 btn btn-sm btn-circle btn-primary shadow-lg hover:scale-110 transition-all duration-200"
-          title="Başlığı Göster"
+          title={t.header.show}
         >
           <PanelTopOpen className="w-4 h-4" />
         </button>

@@ -11,6 +11,8 @@ import {
 import type { PageData } from "../../types";
 import { useLayout } from "../../context/LayoutContext";
 import { useAnalysis } from "../../context/AnalysisContext";
+import { useMessages } from "../../i18n";
+import { LanguageSwitch } from "./LanguageSwitch";
 
 interface HeaderProps {
   loading: boolean;
@@ -28,6 +30,7 @@ export const Header: React.FC<HeaderProps> = ({
   onClear,
 }) => {
   const { setCurrentPage, isHeaderCompact, setIsHeaderCompact } = useLayout();
+  const t = useMessages();
   const { setSelectedIndex } = useAnalysis();
 
   const handleClear = () => {
@@ -65,8 +68,8 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={() => setIsHeaderCompact(true)}
             className="btn btn-sm btn-circle btn-ghost text-base-content/60 hover:text-base-content hover:bg-base-content/10"
-            title="Başlığı Gizle"
-            aria-label="Toggle Compact Mode"
+            title={t.header.hide}
+            aria-label={t.header.hide}
           >
             <PanelTopClose className="w-4 h-4" />
           </button>
@@ -89,10 +92,10 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={handleClear}
                 disabled={loading}
                 className="hidden btn btn-sm btn-ghost text-error/80 hover:bg-error/10 hover:text-error md:flex"
-                title="Çalışmayı Temizle"
+                title={t.header.clearTitle}
               >
                 <Trash2 className="w-4 h-4" />
-                <span className="hidden lg:inline">Temizle</span>
+                <span className="hidden lg:inline">{t.header.clear}</span>
               </button>
             )}
 
@@ -100,10 +103,10 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onOpenFileList}
               disabled={loading}
               className="btn btn-sm btn-ghost text-base-content/70 hover:text-base-content"
-              title="Dosyaları Görüntüle"
+              title={t.header.filesTitle}
             >
               <FolderOpen className="w-4 h-4" />
-              <span className="hidden sm:inline">Dosyalar</span>
+              <span className="hidden sm:inline">{t.header.files}</span>
             </button>
 
             <label
@@ -117,7 +120,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <Upload className="w-4 h-4" />
               )}
               <span className="hidden sm:inline">
-                {loading ? "İşleniyor..." : "Yükle"}
+                {loading ? t.header.uploading : t.header.upload}
               </span>
               <input
                 type="file"
@@ -130,12 +133,14 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           <div className="flex items-center gap-1">
+            <LanguageSwitch />
+
             {/* Theme Toggle */}
             <button
               onClick={toggleTheme}
               className="btn btn-sm btn-circle btn-ghost text-base-content/60 hover:text-base-content hover:bg-base-content/10"
-              title={`Switch to ${theme === "nord" ? "Dark" : "Light"} Mode`}
-              aria-label="Toggle Theme"
+              title={theme === "nord" ? t.header.darkMode : t.header.lightMode}
+              aria-label={theme === "nord" ? t.header.darkMode : t.header.lightMode}
             >
               {theme === "nord" ? (
                 <Moon className="w-4 h-4" />
@@ -151,7 +156,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={handleClear}
               disabled={loading}
               className="flex btn btn-sm btn-square btn-ghost text-error/80 hover:bg-error/10 hover:text-error md:hidden"
-              title="Çalışmayı Temizle"
+              title={t.header.clearTitle}
             >
               <Trash2 className="w-4 h-4" />
             </button>

@@ -1,0 +1,367 @@
+/** Every text the interface shows, in each language. */
+
+const en = {
+  /** Locale for dates and times. */
+  locale: "en-US",
+  percent: (value: number | null) => `${value ?? 0}%`,
+  close: "Close",
+  cancel: "Cancel",
+
+  startup: {
+    failed: "Restora could not start",
+    failedHint: "Try closing the app and opening it again.",
+    starting: "Restora is getting ready",
+    startingHint: "This may take a few seconds.",
+  },
+
+  header: {
+    hide: "Hide header",
+    show: "Show header",
+    clear: "Clear",
+    clearTitle: "Clear workspace",
+    files: "Files",
+    filesTitle: "View files",
+    upload: "Upload",
+    uploading: "Processing...",
+    darkMode: "Switch to dark mode",
+    lightMode: "Switch to light mode",
+    language: "Language",
+  },
+
+  files: {
+    title: "Uploaded files",
+    empty: "No files found",
+    open: "Open",
+    delete: "Delete",
+    deleteSelected: (count: number) => `Delete (${count})`,
+    pages: (count: number) => `${count} pages`,
+    singlePage: "Single page",
+    confirmDelete: "Are you sure you want to delete this file?",
+    confirmDeleteSelected: (count: number) =>
+      count === 1
+        ? "Are you sure you want to delete the selected file?"
+        : `Are you sure you want to delete the ${count} selected files?`,
+    deleteFailed: "The file could not be deleted.",
+    deleteSelectedFailed: "The selected files could not be deleted.",
+  },
+
+  navigation: {
+    previousPage: "Previous page",
+    nextPage: "Next page",
+    zoomOut: "Zoom out (Ctrl + Scroll)",
+    zoomIn: "Zoom in (Ctrl + Scroll)",
+    resetZoom: "100% (Reset)",
+    fit: "Fit to screen",
+  },
+
+  preview: {
+    empty: "No document yet",
+    imageAlt: "Scanned page",
+  },
+
+  editor: {
+    empty: "No text yet",
+    emptyHint: "Upload a document or start OCR to begin.",
+    textView: "Text",
+    textViewTitle: "Text lines view",
+    layoutView: "Layout",
+    layoutViewTitle: "Layout blocks view",
+    confidenceView: "Confidence",
+    confidenceViewTitle: "Confidence map view",
+    labels: "Layers and labels",
+    resetLabels: "Reset settings",
+    viewSettings: "View settings",
+    readingOrder: "Reading order",
+    showReadingOrder: "Show reading order numbers",
+    hideReadingOrder: "Hide reading order numbers",
+    allPages: "All pages",
+    thisPage: "This page",
+    show: "Show",
+    hide: "Hide",
+    showOnAllPages: (label: string) => `Show on all pages: ${label}`,
+    hideOnAllPages: (label: string) => `Hide on all pages: ${label}`,
+    editLine: "Edit text",
+    deleteLine: "Delete line",
+    saveLine: "Save (Enter)",
+    cancelLine: "Cancel (Escape)",
+    noLabel: "No label",
+    accuracy: (percent: number) => `Accuracy: ${percent}%`,
+    critical: "Critical (0%)",
+    reliable: "Reliable (90%+)",
+    noBlocks: "No layout blocks found",
+    noBlocksHint: "There is no layout analysis for this page",
+    lineCount: (count: number) => `${count} ${count === 1 ? "LINE" : "LINES"}`,
+    blockCount: (count: number) => `${count} ${count === 1 ? "BLOCK" : "BLOCKS"}`,
+    averageConfidence: (percent: number) => `${percent}% CONFIDENCE`,
+    rawFlow: "RAW FLOW",
+  },
+
+  export: {
+    title: "Download as PDF",
+    format: "Export format",
+    layoutPdf: "PDF (Layout)",
+    layoutPdfHint:
+      "Makes a searchable PDF with the text at its original position.",
+    semanticPdf: "PDF (Semantic)",
+    semanticPdfHint:
+      "Makes flowing text in reading order, with headings and paragraphs.",
+    from: (page: number) => `From: ${page}`,
+    to: (page: number) => `To: ${page}`,
+    firstPage: "First page",
+    lastPage: "Last page",
+    includeChanges: "Include changes",
+    includeChangesHint:
+      "Applies edits, deleted lines and hidden parts to the exported file. When off, the original text is used.",
+    mergeHyphens: "Join hyphenated words",
+    mergeHyphensHint:
+      "Joins words that were split with a hyphen at the end of a line (e.g. exam- ple | example).",
+    preparing: "Preparing...",
+    download: (count: number) =>
+      `Download (${count} ${count === 1 ? "page" : "pages"})`,
+    noPages: "There are no pages to export.",
+    failed: "The file could not be created.",
+    /** Printed between the pages of a semantic PDF. */
+    pageSeparator: (page: number) => `--- Page ${page} ---`,
+  },
+
+  /** What the loading overlay says is happening. */
+  loading: {
+    processing: "Processing...",
+    uploading: "Uploading file...",
+    opening: "Opening file...",
+    analyzing: "Running AI analysis...",
+    loadingPages: "Loading all pages...",
+    cancelling: "Cancelling...",
+  },
+
+  overlay: {
+    running: "AI processing",
+    done: "Processing complete",
+    doneHint: "The document was analyzed successfully",
+    pages: (done: number, total: number) => `${done} / ${total} pages`,
+    cancel: "Cancel processing",
+    continue: "Continue",
+  },
+
+  processing: {
+    pagesFailed: (count: number) =>
+      `${count} ${count === 1 ? "page" : "pages"} could not be processed. Open the document again from "Files" to retry.`,
+    loadPagesFailed: "The document's pages could not be loaded.",
+    cancelFailed: "Processing could not be cancelled.",
+    error: (reason: string) => `Something went wrong: ${reason}`,
+    unknownError: "Unknown error",
+  },
+
+  logs: {
+    title: "System logs",
+    open: "Open system logs",
+    close: "Close logs",
+    clear: "Clear logs",
+    empty: "No logs yet...",
+    showStatus: "View processing status",
+  },
+
+  ocr: {
+    downloadingModels: (percent: number | null) =>
+      `Downloading OCR models (${percent ?? 0}%)`,
+    downloadingEngine: (percent: number | null) =>
+      `Downloading the OCR engine (${percent ?? 0}%)`,
+    installingEngine: "Installing the OCR engine",
+    downloadHint:
+      "Only on first start. If you close the app, it continues where it left off.",
+    preparingModels: "Preparing the OCR models",
+    waiting:
+      "Your document is in the queue and will start by itself when they are ready.",
+    disconnected: "Not connected",
+    disconnectedTitle: "The backend cannot be reached",
+    downloading: (percent: number | null) =>
+      `Downloading OCR · ${percent ?? 0}%`,
+    starting: "Starting OCR",
+    startingTitle: "Loading the OCR models",
+    stopped: "OCR off",
+    stoppedTitle: "The OCR engine is not running; the next page restarts it",
+    gpuTitle: "OCR runs on the graphics card",
+    cpuTitle: "OCR runs on the processor (slow)",
+    unknownDevice: "Unknown device",
+  },
+};
+
+export type Messages = typeof en;
+
+const tr: Messages = {
+  locale: "tr-TR",
+  percent: (value) => `%${value ?? 0}`,
+  close: "Kapat",
+  cancel: "İptal",
+
+  startup: {
+    failed: "Restora başlatılamadı",
+    failedHint: "Uygulamayı kapatıp yeniden açmayı deneyin.",
+    starting: "Restora hazırlanıyor",
+    startingHint: "Bu birkaç saniye sürebilir.",
+  },
+
+  header: {
+    hide: "Başlığı Gizle",
+    show: "Başlığı Göster",
+    clear: "Temizle",
+    clearTitle: "Çalışmayı Temizle",
+    files: "Dosyalar",
+    filesTitle: "Dosyaları Görüntüle",
+    upload: "Yükle",
+    uploading: "İşleniyor...",
+    darkMode: "Koyu Temaya Geç",
+    lightMode: "Açık Temaya Geç",
+    language: "Dil",
+  },
+
+  files: {
+    title: "Yüklenen Dosyalar",
+    empty: "Dosya bulunamadı",
+    open: "Aç",
+    delete: "Sil",
+    deleteSelected: (count) => `Sil (${count})`,
+    pages: (count) => `${count} Sayfa`,
+    singlePage: "Tek Sayfa",
+    confirmDelete: "Bu dosyayı silmek istediğinizden emin misiniz?",
+    confirmDeleteSelected: (count) =>
+      `Seçili ${count} dosyayı silmek istediğinizden emin misiniz?`,
+    deleteFailed: "Dosya silinemedi.",
+    deleteSelectedFailed: "Seçili dosyalar silinemedi.",
+  },
+
+  navigation: {
+    previousPage: "Önceki Sayfa",
+    nextPage: "Sonraki Sayfa",
+    zoomOut: "Uzaklaştır (Ctrl + Scroll)",
+    zoomIn: "Yakınlaştır (Ctrl + Scroll)",
+    resetZoom: "%100 (Sıfırla)",
+    fit: "Ekrana Sığdır",
+  },
+
+  preview: {
+    empty: "Henüz belge yok",
+    imageAlt: "Taranmış sayfa",
+  },
+
+  editor: {
+    empty: "Henüz metin yok",
+    emptyHint: "İşlem yapmak için bir belge yükleyin veya OCR işlemini başlatın.",
+    textView: "Metin",
+    textViewTitle: "Metin Satırları Görünümü",
+    layoutView: "Mizanpaj",
+    layoutViewTitle: "Mizanpaj Blokları Görünümü",
+    confidenceView: "Güven",
+    confidenceViewTitle: "Güven Haritası Görünümü",
+    labels: "Katman ve Etiket Yönetimi",
+    resetLabels: "Ayarları Sıfırla",
+    viewSettings: "Görünüm Ayarları",
+    readingOrder: "Okuma Sırası",
+    showReadingOrder: "Okuma sırası numarasını göster",
+    hideReadingOrder: "Okuma sırası numarasını gizle",
+    allPages: "Tüm Sayfalar",
+    thisPage: "Bu Sayfa",
+    show: "Göster",
+    hide: "Gizle",
+    showOnAllPages: (label) => `Tüm sayfalarda göster: ${label}`,
+    hideOnAllPages: (label) => `Tüm sayfalarda gizle: ${label}`,
+    editLine: "Metni düzenle",
+    deleteLine: "Satırı sil",
+    saveLine: "Kaydet (Enter)",
+    cancelLine: "İptal (Escape)",
+    noLabel: "Etiketsiz",
+    accuracy: (percent) => `Doğruluk: %${percent}`,
+    critical: "Kritik (%0)",
+    reliable: "Güvenli (%90+)",
+    noBlocks: "Mizanpaj bloğu bulunamadı",
+    noBlocksHint: "Bu sayfa için mizanpaj analizi mevcut değil",
+    lineCount: (count) => `${count} SATIR`,
+    blockCount: (count) => `${count} BLOK`,
+    averageConfidence: (percent) => `%${percent} GÜVEN`,
+    rawFlow: "HAM AKIŞ",
+  },
+
+  export: {
+    title: "PDF Olarak İndir",
+    format: "Dışa Aktarma Formatı",
+    layoutPdf: "PDF (Düzen)",
+    layoutPdfHint:
+      "Metinleri orijinal koordinatlarında konumlandırarak arama yapılabilir PDF üretir.",
+    semanticPdf: "PDF (Semantik)",
+    semanticPdfHint:
+      "Metinleri okuma sırasına göre akışkan şekilde dizer, başlıkları ve paragrafları düzenler.",
+    from: (page) => `Başlangıç: ${page}`,
+    to: (page) => `Bitiş: ${page}`,
+    firstPage: "Başlangıç Sayfası",
+    lastPage: "Bitiş Sayfası",
+    includeChanges: "Değişiklikleri Dahil Et",
+    includeChangesHint:
+      "Editörde yapılan düzenlemeleri, silinen satırları ve gizlenen bölümleri dışa aktarılan dosyaya yansıtır. Kapalıyken orijinal metin kullanılır.",
+    mergeHyphens: "Satır Sonu Hece Birleştirme",
+    mergeHyphensHint:
+      "Satır sonuna sığmayan ve hece çizgisiyle ayrılan kelimeleri otomatik birleştirir (Örn: kamp- larında | kamplarında).",
+    preparing: "Hazırlanıyor...",
+    download: (count) => `İndir (${count} Sayfa)`,
+    noPages: "Dışa aktarılacak sayfa bulunamadı.",
+    failed: "Dosya oluşturulurken hata oluştu.",
+    pageSeparator: (page) => `--- Sayfa ${page} ---`,
+  },
+
+  loading: {
+    processing: "İşleniyor...",
+    uploading: "Dosya yükleniyor...",
+    opening: "Dosya açılıyor...",
+    analyzing: "AI Analizi yapılıyor...",
+    loadingPages: "Tüm sayfalar indiriliyor...",
+    cancelling: "İptal ediliyor...",
+  },
+
+  overlay: {
+    running: "AI İşleniyor",
+    done: "İşlem Tamamlandı",
+    doneHint: "Belge başarıyla analiz edildi",
+    pages: (done, total) => `${done} / ${total} Sayfa`,
+    cancel: "İşlemi İptal Et",
+    continue: "Devam Et",
+  },
+
+  processing: {
+    pagesFailed: (count) =>
+      `${count} sayfa işlenemedi. Belgeyi "Dosyalar" listesinden yeniden açarak bu sayfaları tekrar deneyebilirsiniz.`,
+    loadPagesFailed: "Belgenin sayfaları yüklenemedi.",
+    cancelFailed: "İptal işlemi başarısız oldu.",
+    error: (reason) => `Hata oluştu: ${reason}`,
+    unknownError: "Bilinmeyen hata",
+  },
+
+  logs: {
+    title: "Sistem Günlükleri",
+    open: "Sistem Günlüklerini Aç",
+    close: "Günlükleri Kapat",
+    clear: "Günlükleri Temizle",
+    empty: "Henüz günlük kaydı yok...",
+    showStatus: "İşlem Durumunu Görüntüle",
+  },
+
+  ocr: {
+    downloadingModels: (percent) => `OCR modelleri indiriliyor (%${percent ?? 0})`,
+    downloadingEngine: (percent) => `OCR motoru indiriliyor (%${percent ?? 0})`,
+    installingEngine: "OCR motoru kuruluyor",
+    downloadHint:
+      "Yalnızca ilk açılışta. Uygulamayı kapatırsanız kaldığı yerden devam eder.",
+    preparingModels: "OCR modelleri hazırlanıyor",
+    waiting: "Belgeniz sırada, hazır olunca kendiliğinden başlayacak.",
+    disconnected: "Bağlantı yok",
+    disconnectedTitle: "Backend'e bağlanılamıyor",
+    downloading: (percent) => `OCR indiriliyor · %${percent ?? 0}`,
+    starting: "OCR başlatılıyor",
+    startingTitle: "OCR modelleri yükleniyor",
+    stopped: "OCR kapalı",
+    stoppedTitle: "OCR motoru çalışmıyor; sonraki sayfada yeniden başlatılır",
+    gpuTitle: "OCR ekran kartında çalışıyor",
+    cpuTitle: "OCR işlemcide çalışıyor (yavaş)",
+    unknownDevice: "Cihaz bilinmiyor",
+  },
+};
+
+export const MESSAGES = { en, tr };
