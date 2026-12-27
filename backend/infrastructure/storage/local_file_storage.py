@@ -1,4 +1,3 @@
-import os
 import json
 import shutil
 from pathlib import Path
@@ -26,7 +25,7 @@ class LocalFileStorage(IFileStorage):
         try:
             self.base_dir.mkdir(parents=True, exist_ok=True)
         except Exception as e:
-            raise InfrastructureException(f"Base directory creation failed: {e}")
+            raise InfrastructureException(f"Base directory creation failed: {e}") from e
 
     # ------------------------------------------------------------------
     # IFileStorage zorunlu metodları
@@ -45,7 +44,7 @@ class LocalFileStorage(IFileStorage):
                 f.write(content)
             return str(file_path)
         except Exception as e:
-            raise InfrastructureException(f"File save failed: {e}")
+            raise InfrastructureException(f"File save failed: {e}") from e
 
     def save_json(self, job_id: str, filename: str, data: dict) -> str:
         """JSON verisini kaydeder.
@@ -61,13 +60,7 @@ class LocalFileStorage(IFileStorage):
                 json.dump(data, f, indent=4, ensure_ascii=False)
             return str(file_path)
         except Exception as e:
-            raise InfrastructureException(f"JSON save failed: {e}")
-
-    def get_job_directory(self, job_id: str) -> str:
-        """Job kök klasörünün yolunu döner, yoksa oluşturur."""
-        job_dir = self.base_dir / job_id
-        job_dir.mkdir(parents=True, exist_ok=True)
-        return str(job_dir)
+            raise InfrastructureException(f"JSON save failed: {e}") from e
 
     def delete_job_directory(self, job_id: str) -> None:
         """Job klasörünü ve içindeki tüm dosyaları siler."""
@@ -76,17 +69,11 @@ class LocalFileStorage(IFileStorage):
             try:
                 shutil.rmtree(job_dir)
             except Exception as e:
-                raise InfrastructureException(f"Directory deletion failed: {e}")
+                raise InfrastructureException(f"Directory deletion failed: {e}") from e
 
     # ------------------------------------------------------------------
     # Yardımcı metodlar (eski storage_manager API'si ile uyumlu)
     # ------------------------------------------------------------------
-
-    def get_pages_directory(self, job_id: str) -> str:
-        """pages/ alt klasörünün yolunu döner, yoksa oluşturur."""
-        pages_dir = self.base_dir / job_id / "pages"
-        pages_dir.mkdir(parents=True, exist_ok=True)
-        return str(pages_dir)
 
     def get_page_image_path(self, job_id: str, page_number: int) -> str:
         """Sayfa resminin kalıcı yolunu döner: uploads/{job_id}/pages/page_001.png"""

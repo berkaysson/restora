@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import List
 from datetime import datetime
 from domain.value_objects.document_status import DocumentStatus
 from domain.entities.page import Page

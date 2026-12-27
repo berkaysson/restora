@@ -1,6 +1,5 @@
 import os
 import json
-from domain.entities.page import Page
 from domain.interfaces import IDocumentRepository, IFileStorage, ILogger, ITaskQueue
 from domain.value_objects.document_status import DocumentStatus
 from domain.value_objects.ocr_result import OCRResult, LayoutData, average_line_confidence

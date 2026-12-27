@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
-from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException
+from typing import List
 from application.use_cases.get_document import GetDocumentUseCase
 from application.use_cases.list_documents import ListDocumentsUseCase
 from application.dto.document_dto import DocumentDTO, PageDTO

@@ -26,9 +26,6 @@ class PageDTO(BaseModel):
     layout_data: Optional[LayoutDataDTO] = None
     error_message: Optional[str] = None
 
-    class Config:
-        from_attributes = True
-
     @classmethod
     def from_page(cls, page) -> "PageDTO":
         """Domain Page entity'sini PageDTO'ya dönüştürür."""
@@ -70,9 +67,6 @@ class DocumentDTO(BaseModel):
     pages: List[PageDTO] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
-
-    class Config:
-        from_attributes = True
 
     @classmethod
     def from_document(cls, document) -> "DocumentDTO":

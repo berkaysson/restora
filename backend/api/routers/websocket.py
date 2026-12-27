@@ -7,7 +7,6 @@ document processing progress.
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from typing import List, Dict
-import json
 from logger import log_manager
 
 router = APIRouter(prefix="/ws", tags=["Real-time Updates"])

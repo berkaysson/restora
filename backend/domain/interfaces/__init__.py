@@ -79,10 +79,6 @@ class IFileStorage(ABC):
         pass
 
     @abstractmethod
-    def get_job_directory(self, job_id: str) -> str:
-        pass
-
-    @abstractmethod
     def delete_job_directory(self, job_id: str) -> None:
         pass
 

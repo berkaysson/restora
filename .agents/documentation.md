@@ -130,7 +130,7 @@ Domain ve Application katmanlarında tanımlanan tüm soyut arayüzlerin somut i
 - **SuryaOCREngine:**
   Gelişmiş Surya OCR ve Layout algoritmalarını sarmalar. Girdi resmini işleyerek domain uyumlu `OCRResult` ve `LayoutData` nesnelerine dönüştürür.
 - **AsyncProcessingQueue:**
-  `ITaskQueue` arayüzünün `asyncio.Queue` tabanlı implementasyonudur. Uygulama başlatılırken (`startup_event`) arka planda çalışacak eşzamanlı worker'ları ayağa kaldırır. Kuyruktan görevleri alıp `ProcessPageUseCase` yardımıyla paralel işler.
+  `ITaskQueue` arayüzünün `asyncio.Queue` tabanlı implementasyonudur. Uygulama başlatılırken (`main.start_application`) arka planda çalışacak eşzamanlı worker'ları ayağa kaldırır. Kuyruktan görevleri alıp `ProcessPageUseCase` yardımıyla paralel işler.
 - **WebSocketNotificationService:**
   FastAPI WebSocket bağlantılarını yönetir. İstemciler `/api/v2/ws/progress/{job_id}` adresine bağlanarak dokümanın sayfa sayfa işlenme ilerlemesini anlık JSON formatında alırlar.
 

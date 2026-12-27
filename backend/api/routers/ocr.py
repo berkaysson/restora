@@ -30,9 +30,9 @@ async def upload_document(
         result = await use_case.execute(file.filename, content)
         return result
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Yükleme hatası: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Yükleme hatası: {str(e)}") from e
 
 @router.get("/list-uploads", response_model=List[DocumentDTO])
 async def list_uploads(
@@ -68,9 +68,9 @@ async def reprocess_document(
         result = await use_case.execute(job_id)
         return result
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"İşleme hatası: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"İşleme hatası: {str(e)}") from e
 
 @router.post("/cancel/{job_id}")
 async def cancel_document(
@@ -84,6 +84,6 @@ async def cancel_document(
         await use_case.execute(job_id)
         return {"status": "success", "message": f"Doküman {job_id} iptal edildi ve silindi"}
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"İptal hatası: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"İptal hatası: {str(e)}") from e

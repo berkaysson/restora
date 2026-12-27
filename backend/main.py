@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -6,7 +7,15 @@ from database import init_db
 from logger import log_manager
 from api.router import api_router
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    await start_application()
+    yield
+    await stop_application()
+
+
+app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -70,9 +79,7 @@ async def start_processing(ocr_engine, task_queue) -> None:
     await task_queue.start(width)
 
 
-# Startup and Shutdown Events
-@app.on_event("startup")
-async def startup_event():
+async def start_application() -> None:
     """Initialize application on startup."""
     await log_manager.log("FastAPI: Application starting...", "backend")
 
@@ -114,8 +121,7 @@ async def startup_event():
 app.include_router(api_router, prefix="/api/v2")
 
 
-@app.on_event("shutdown")
-async def shutdown_event():
+async def stop_application() -> None:
     """Clean up on shutdown."""
     await log_manager.log("FastAPI: Application shutting down...", "backend")
 

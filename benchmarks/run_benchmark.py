@@ -222,7 +222,7 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
     from application.use_cases.upload_document import UploadDocumentUseCase
     from domain.interfaces import IOCREngine
     from domain.value_objects.ocr_capabilities import OcrCapabilities
-    from domain.value_objects.ocr_result import LayoutData, OCRResult
+    from domain.value_objects.ocr_result import OCRResult
     from infrastructure.database.sqlite_document_repository import SqliteDocumentRepository
     from infrastructure.logging.websocket_logger import WebSocketLogger
     from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
