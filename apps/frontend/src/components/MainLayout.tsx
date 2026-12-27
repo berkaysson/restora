@@ -56,6 +56,8 @@ export const MainLayout = () => {
         onClear={clearAnalysis}
       />
 
+      <OcrDownloadNotice />
+
       {isHeaderCompact && (
         <button
           onClick={() => setIsHeaderCompact(false)}
@@ -102,8 +104,6 @@ export const MainLayout = () => {
           <TextEditor />
         </div>
       </div>
-
-      <OcrDownloadNotice />
 
       <LogPanel
         onOpenOverlay={() => setIsOverlayOpen(true)}

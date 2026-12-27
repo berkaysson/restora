@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useState } from "react";
-import { jsPDF } from "jspdf";
+import type { jsPDF } from "jspdf";
 import { useAnalysis } from "../context/AnalysisContext";
 import type { PageData, TextLine } from "../types";
 import RobotoRegular from "../assets/Roboto-Regular.ttf";
@@ -20,6 +20,14 @@ import {
   calculateMedianLineHeight,
 } from "./useTextLayout";
 import { DocumentsQueryService } from "../services/documents-query.service";
+
+/** jsPDF is only loaded for an export: it is a third of the app's code. */
+const createPdf = async (): Promise<jsPDF> => {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ orientation: "portrait", unit: "px", format: "a4" });
+  doc.deletePage(1);
+  return doc;
+};
 
 /**
  * Hook for exporting OCR results as searchable PDF documents.
@@ -215,12 +223,7 @@ export function usePdfExport() {
    */
   const generateSemanticPdf = useCallback(
     async (pagesToExport: PageData[], includeChanges: boolean, mergeHyphens: boolean) => {
-      const doc = new jsPDF({
-        orientation: "portrait",
-        unit: "px",
-        format: "a4",
-      });
-      doc.deletePage(1);
+      const doc = await createPdf();
 
       await loadPdfFont(doc);
 
@@ -368,13 +371,7 @@ export function usePdfExport() {
           await generateSemanticPdf(pagesToExport, includeChanges, mergeHyphens);
         } else {
           // Default: layout-pdf
-          // Create PDF document
-          const doc = new jsPDF({
-            orientation: "portrait",
-            unit: "px",
-            format: "a4",
-          });
-          doc.deletePage(1);
+          const doc = await createPdf();
 
           // Load Font
           await loadPdfFont(doc);

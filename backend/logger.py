@@ -69,13 +69,12 @@ class LogManager:
         timestamp = datetime.datetime.now().isoformat()
         log_entry = {"timestamp": timestamp, "message": message, "source": source}
 
-        # Broadcast to all
-        # Note: In a real async app we might need to be careful about blocking,
-        # but for this scale, iterating is fine.
+        text = json.dumps(log_entry)
         disconnected_clients = []
-        for connection in self.active_connections:
+        # A copy: clients come and go while a send waits.
+        for connection in list(self.active_connections):
             try:
-                await connection.send_text(json.dumps(log_entry))
+                await connection.send_text(text)
             except Exception:
                 disconnected_clients.append(connection)
 

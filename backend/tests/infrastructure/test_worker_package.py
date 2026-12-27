@@ -150,7 +150,8 @@ def test_a_damaged_package_is_not_installed_and_is_downloaded_again(server, tmp_
     assert _install(installer)[0].exists()
 
 
-def test_no_connection_and_no_space_are_package_errors(server, tmp_path):
+def test_no_connection_and_no_space_are_package_errors(server, tmp_path, monkeypatch):
+    monkeypatch.setattr(worker_package, "ATTEMPTS", 1)  # a refused connection takes 2 s
     with pytest.raises(PackageError, match="disk space"):
         _install(_installer(server, tmp_path, installed_size=10**18))
     installer = _installer(server, tmp_path)

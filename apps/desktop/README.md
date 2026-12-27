@@ -10,10 +10,21 @@ backend (`restora-api.exe`) for as long as the window is open.
 - Closing the window closes the exe's stdin, which makes it shut down along
   with the OCR worker. This also happens if the app crashes.
 
-The OCR worker (`surya-worker.exe`, 2.5 GB) is not copied into the app: it runs
-from `workers/surya/dist`, and documents are kept in `backend/`. The app
-therefore only works on the machine it was built on. Do not run `python main.py` at the same time: both use the same
-database.
+Where files are:
+
+| | Installed app | Debug build |
+|---|---|---|
+| Documents (`restora.db`, `uploads`) | `%APPDATA%/Restora` | `backend/` |
+| OCR worker (`surya-worker.exe`) | downloaded to `%LOCALAPPDATA%/Restora/worker` | `workers/surya/dist/surya-worker` |
+| Surya models (3 GB) | downloaded to `%LOCALAPPDATA%/Restora/models` | Surya's cache, `%LOCALAPPDATA%/datalab` |
+
+The installed app picks the worker package for the graphics card from
+`backend/infrastructure/ocr/worker_packages.json`: ROCm for a Radeon RX 9060
+(XT), else CPU. A broken download continues where it stopped, also after a
+restart. Uninstalling removes the worker and models; documents only if
+"delete application data" is ticked (`src-tauri/nsis/hooks.nsh`).
+
+Do not run `python main.py` next to a debug build: both use the same database.
 
 ## Requirements
 
@@ -30,4 +41,17 @@ npm run build:api                          # backend/dist/restora-api; first, an
 npm run build:worker                       # workers/surya/dist/surya-worker; first, and after every worker change (~4 min)
 npm run dev                                # window + Vite dev server with hot reload
 npm run build -- --debug --no-bundle       # exe with the frontend embedded, no installer
+npm run build                              # installer: src-tauri/target/release/bundle/nsis/
 ```
+
+## Releasing
+
+1. `npm run build:worker`, and the CPU worker (see `workers/surya/README.md`),
+   if the worker changed; then `pack.py` for each.
+2. Upload `workers/surya/dist/packages/*.zip` to the GitHub release named in
+   `worker_packages.json` (`url`). Installed apps cannot start OCR before that.
+   Keep the older archives there: older app versions ask for them.
+3. `npm run build:api`, then `npm run build`.
+
+To try an installed app before the upload, serve `dist/packages` over HTTP and
+set `RESTORA_OCR_PACKAGE_URL` to that address.

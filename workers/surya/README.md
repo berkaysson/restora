@@ -20,6 +20,7 @@ set, the backend runs that packaged worker instead; the desktop app does.
 | `restora_surya/__main__.py` | Entry point: `python -m restora_surya`. Keeps stdout for the protocol; everything else goes to stderr. |
 | `restora_surya/server.py` | JSON-RPC methods: `capabilities`, `initialize`, `recognize_batch`, `health`, `shutdown`. |
 | `restora_surya/models.py` | Loads the Surya predictors once, on `initialize` (never on import). |
+| `restora_surya/download.py` | Downloads the models with progress; a broken download continues. |
 | `restora_surya/ocr.py` | `run_ocr(image_path)`: Surya inference and the post-processing (line → layout label fusion, block grouping). |
 | `restora_surya/batcher.py` | `GpuBatcher`: the only path to the GPU, one batch at a time. |
 | `restora_surya/gpu_env.py` | Turns on ROCm efficient attention before the first model call. |
@@ -57,6 +58,21 @@ With the Python whose torch should be in the package, from this folder:
 
 This writes `dist/surya-worker/` (2.5 GB with ROCm for gfx1200). It needs no
 Python, but only suits that GPU family. Model weights are not included.
+
+The CPU package comes from its own environment, `backend/venv-cpu` (Python
+3.12, `pip install torch torchvision -r requirements.txt -r requirements-build.txt`):
+
+```powershell
+..\..\backend\venv-cpu\Scripts\python.exe -m PyInstaller --noconfirm --distpath dist/cpu --workpath build/cpu surya-worker.spec
+```
+
+The desktop app downloads these packages. `pack.py` archives them into
+`dist/packages/` and lists them in the backend's `worker_packages.json`:
+
+```powershell
+..\..\backend\venv\Scripts\python.exe pack.py rocm-gfx1200 dist/surya-worker
+..\..\backend\venv\Scripts\python.exe pack.py cpu dist/cpu/surya-worker
+```
 
 ## Tests
 

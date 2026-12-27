@@ -1,149 +1,66 @@
 # Restora
 
-Restora is an AI-powered project designed for the digitization, restoration, and analysis of physical book pages. It leverages advanced OCR (Object Character Recognition) and image processing techniques to convert scanned book pages into structured digital formats with high accuracy.
+Restora digitizes scanned book pages on your own computer: it reads the text
+with [Surya OCR](https://github.com/datalab-to/surya), lets you check and
+correct it next to the page image, and exports it as a PDF. Documents never
+leave the machine.
 
-The project consists of a **FastAPI** backend for image processing and a **React (Vite)** frontend for user interaction.
+## Features
 
-## 🚀 Features
+- **OCR** of PDFs and images, with layout analysis (headings, footnotes, tables...)
+- **Editor** with the text at its place on the page; words the OCR was unsure
+  about are highlighted, and page parts can be hidden for one page or all
+- **PDF export**, searchable, in the original layout or as flowing text, for all pages or a range
+- **Long documents** are processed page by page in the background; unfinished
+  pages continue after a restart
+- Runs on an AMD Radeon RX 9060 (XT) or, much more slowly, on the CPU; a
+  development setup can use any GPU that PyTorch supports
 
-- **Image Cleanup**: Uses OpenCV for adaptive thresholding to remove noise and improved readability of scanned pages.
-- **AI-Powered OCR**: Utilizes [Surya OCR](https://github.com/VikParuchuri/surya) (with Segformer and recognition models) for high-accuracy text detection and reading, capable of handling complex layouts.
-- **Layout Analysis**: Extracts and provides coordinate-based layout information (bounding boxes) for text lines.
-- **Database Integration**: Stores book metadata, page images, raw text, and layout JSON in a localized SQLite database.
-- **Searchable PDF Export**: Generate multi-page searchable PDFs from processed images, with support for page range selection.
-- **Modern UI**: A responsive frontend built with React, TypeScript, and TailwindCSS for easy uploading and viewing of results.
+## Installing (Windows)
 
----
+`npm run build` in [`apps/desktop`](apps/desktop/README.md) makes the installer. On first start the app
+downloads the OCR engine (0.2 GB for the CPU, 1 GB for the GPU) and its models (3 GB); after
+that it works offline.
 
-## 🛠 Tech Stack
+## Structure
 
-### Backend
+| Folder | |
+|---|---|
+| [`apps/desktop`](apps/desktop/README.md) | Desktop app (Tauri): window, installer, starts the backend |
+| [`apps/frontend`](apps/frontend/README.md) | User interface (React, TypeScript, Vite, daisyUI) |
+| [`backend`](backend/README.md) | API, page queue and SQLite database (Python, FastAPI) |
+| [`workers/surya`](workers/surya/README.md) | OCR in its own process (Surya, PyTorch) |
+| `contracts` | The protocol between the backend and the OCR worker |
+| [`benchmarks`](benchmarks/README.md) | Speed measurements and their history |
 
-- **Language**: Python 3.10+
-- **Framework**: FastAPI
-- **OCR Engine**: Surya OCR (PyTorch based)
-- **Image Processing**: OpenCV, Pillow, Numpy
-- **Database**: SQLite
+## Development
 
-### Frontend
+Needs Python 3.12 or later and Node.js. For a GPU, set up the OCR environment
+first: `backend/requirements-rocm.txt` (AMD) or the PyTorch wheel for your card.
 
-- **Framework**: React 19
-- **Build Tool**: Vite
-- **Styling**: TailwindCSS
-- **Language**: TypeScript
-- **HTTP Client**: Axios
-- **Icons**: Lucide React
-
----
-
-## ⚙️ Usage & Installation
-
-### Prerequisites
-
-- Node.js (v18 or higher)
-- Python (v3.10 or higher)
-- Git
-
-### 1. Backend Setup
-
-The backend handles image uploads, processing, and database interactions.
-
-1.  Navigate to the backend directory:
-
-    ```bash
-    cd backend
-    ```
-
-2.  Create and activate a virtual environment:
-
-    ```bash
-    # Windows (CMD / PowerShell)
-    python -m venv venv
-    .\venv\Scripts\activate
-
-    # Windows (Git Bash)
-    python -m venv venv
-    source venv/Scripts/activate
-
-    # macOS/Linux
-    python3 -m venv venv
-    source venv/bin/activate
-    ```
-
-3.  Install dependencies:
-    _(Note: Ensure you have PyTorch installed if required by Surya, primarily efficient on GPU)_
-
-    ```bash
-    pip install fastapi uvicorn python-multipart opencv-python pillow numpy surya-ocr
-    ```
-
-4.  Run the server:
-    ```bash
-    python main.py
-    ```
-    The backend will start at `http://localhost:8000`.
-    - API Docs: `http://localhost:8000/docs`
-    - Static Uploads: `http://localhost:8000/uploads`
-
-### 2. Frontend Setup
-
-The frontend provides a user interface to upload pages and view OCR results.
-
-1.  Navigate to the frontend directory:
-
-    ```bash
-    cd apps/frontend
-    ```
-
-2.  Install dependencies:
-
-    ```bash
-    npm install
-    ```
-
-3.  Start the development server:
-    ```bash
-    npm run dev
-    ```
-    The application will run at `http://localhost:5173`.
-
-To run it in a desktop window instead, see [apps/desktop](apps/desktop/README.md).
-
----
-
-## 📂 Project Structure
-
-```
-restora/
-├── backend/
-│   ├── app.py              # Main FastAPI application & endpoints
-│   ├── database.py         # SQLite database initialization & connection
-│   ├── ocr_engine.py       # Core logic for OpenCV clean & Surya OCR
-│   ├── restora.db          # SQLite database file (auto-generated)
-│   └── uploads/            # Directory for storing uploaded images
-│
-└── apps/frontend/
-    ├── src/
-    │   ├── App.tsx         # Main application component
-    │   ├── assets/         # Static assets
-    │   └── ...
-    ├── index.html          # HTML entry point
-    ├── package.json        # Frontend dependencies
-    └── vite.config.ts      # Vite configuration
+```powershell
+cd backend
+python -m venv venv
+venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt
+$env:RESTORA_OCR_WORKER_PYTHON = "$PWD\venv-gpu\Scripts\python.exe"
+venv\Scripts\python.exe main.py
 ```
 
-## 📝 How It Works
+`RESTORA_OCR_WORKER_PYTHON` is the Python with Surya and torch
+(`workers/surya/requirements.txt`). In a second terminal:
 
-1.  **Upload**: User selects a book page image (JPG/PNG) via the frontend.
-2.  **Processing**:
-    - Backend receives the image.
-    - **OpenCV** applies adaptive thresholding to create a "clean" binary version of the image.
-    - **Surya OCR** detects text lines and reads the content, returning text and bounding box coordinates.
-3.  **Storage**: The original image, clean image path, extracted text, and layout JSON are saved to the `pages` table in SQLite.
-4.  **Display**: The frontend displays the cleaned image and the extracted text to the user.
-5.  **Export**: Users can export the entire document or a selected range of pages as a searchable PDF.
+```powershell
+cd apps/frontend
+npm install
+npm run dev
+```
 
-## ⚠️ Notes
+The app is then at `http://localhost:5173`, the API's documentation at
+`http://localhost:8000/docs`.
 
-- **Model Weights**: The first time you run the OCR engine, `surya-ocr` will download necessary model weights. This might take some time depending on your internet connection.
-- **GPU Support**: For faster processing, ensure your machine typically has a CUDA-capable GPU and the appropriate PyTorch version installed. The engine will fallback to CPU but will be significantly slower.
+Tests, which need neither a GPU nor the models:
+
+```powershell
+cd backend; venv\Scripts\python.exe -m pytest
+cd workers\surya; ..\..\backend\venv\Scripts\python.exe -m pytest
+```

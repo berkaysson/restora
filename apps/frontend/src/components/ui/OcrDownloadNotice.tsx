@@ -9,7 +9,7 @@ export const OcrDownloadNotice = () => {
   return (
     <div
       role="status"
-      className="flex items-center gap-4 px-4 py-2 text-sm border-t border-base-300 bg-info/10"
+      className="flex items-center gap-4 px-4 py-2 text-sm border-b border-base-300 bg-info/10"
     >
       <span className="font-medium whitespace-nowrap">
         {describeOcrDownload(status)}
