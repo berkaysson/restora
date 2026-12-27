@@ -79,7 +79,7 @@ The backend handles image uploads, processing, and database interactions.
 
 4.  Run the server:
     ```bash
-    uvicorn app:app --reload
+    python main.py
     ```
     The backend will start at `http://localhost:8000`.
     - API Docs: `http://localhost:8000/docs`

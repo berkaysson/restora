@@ -86,7 +86,7 @@ Python'u `RESTORA_OCR_WORKER_PYTHON` ile gösterin. AMD/ROCm için: `requirement
 
 ### 4. Uygulamanın Başlatılması
 ```bash
-uvicorn main:app --reload
+python main.py
 ```
 Uygulama varsayılan olarak **http://localhost:8000** adresinde çalışmaya başlayacaktır.
 

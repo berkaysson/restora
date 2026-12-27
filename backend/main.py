@@ -111,3 +111,9 @@ async def shutdown_event():
     new_queue = get_task_queue()
     await new_queue.stop()
     await get_ocr_engine().stop()
+
+
+if __name__ == "__main__":
+    from server import run
+
+    run(app)
