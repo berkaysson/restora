@@ -161,7 +161,7 @@ Hedef maddeler:
 - [x] **3.8** Kurulu uygulamada veri klasörü (DB + uploads) `%APPDATA%/Restora`. Geliştirme (debug) derlemesi `backend/`'i kullanmaya devam eder. Eski `backend/restora.db` taşınmadı: içinde yalnızca test verisi var (kullanıcı, 2026-12-27) ve eski sürüm kimseye dağıtılmadı.
 - [x] **3.9** NSIS installer (24 MB, Türkçe, yönetici izni istemez). Kurulum, güncelleme ve kaldırma denendi; kaldırınca motor ve modeller silinir, belgeler kalır (`nsis/hooks.nsh`).
 - [ ] CUDA paketi: denenecek NVIDIA kart yok; bu kartlar şimdilik CPU paketini alır.
-- [ ] Uygulama ikonu hâlâ Tauri'nin varsayılanı; kurulum dosyası imzasız (SmartScreen uyarır). Python kurulu olmayan başka bir makinede denenmedi.
+- [ ] Uygulama ikonu hâlâ Tauri'nin varsayılanı; kurulum dosyası imzasız (SmartScreen uyarır). Python kurulu olmayan başka bir makinede denenmedi; testi hazır (`apps/desktop/sandbox/run.ps1`, Windows Sandbox), BIOS'ta sanallaştırma açılınca çalıştırılacak.
 
 **Bitti sayılır:** Python veya Node kurulu olmayan temiz bir Windows makinede installer → açılış → PDF yükleme → OCR → PDF export akışı çalışıyor.
 
