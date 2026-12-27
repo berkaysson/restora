@@ -115,3 +115,24 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
 - **Yan bulgu: ilk koşu maliyeti.** Eski kod da yeni içerikte ilk koşuda belirgin yavaş (Kitap A
   89.8 → 52.6 s). Yeni kurulumda ilk belgeler yavaş olacak; Aşama 3'te açılışta kısa bir ısınma
   koşusu düşünülmeli.
+
+### 3.3 denemesi: OCR worker'ı PyInstaller ile paketleme (2026-12-27, RX 9060 XT)
+- Deneme paketi repo dışında üretildi; henüz ürüne bağlı değil.
+
+| | `venv-gpu` | `surya-worker` paketi |
+|---|---:|---:|
+| Boyut | 4959 MB | 2461 MB (LZMA tahmini 874 MB) |
+| Model yükleme | 8.8 / 12.7 s | 13.1 / 9.0 s |
+| Süreçte ilk sayfa (iki farklı sayfa) | 29.6 / 23.7 s | 27.3 / 27.3 s |
+| Isınmış sayfa (aynı iki sayfa) | 8.0 / 6.4 s | 8.0 / 5.6–6.2 s |
+
+- Metin üç görüntüde birebir aynı (iki sayfa + hiç görülmemiş boyutta bir kırpma). Paket
+  `venv-gpu`'dan ya da kurulu Python'dan DLL yüklemiyor. Başka bir makinede denenmedi.
+- Boyutu yarıya indiren: `_rocm_sdk_core/lib/llvm` (2.1 GB derleyici exe'si). OCR bunları
+  kullanmıyor; yeni şekiller `amd_comgr.dll` ile süreç içinde derleniyor.
+- PyInstaller'ın kaçırdıkları, spec'te elle eklenmeli: `_rocm_sdk_core` ve `_rocm_sdk_libraries`
+  ağaçları (`.kpack` dahil), torch'un `aotriton.images` ve `.kpack` klasörleri, ROCm/torch/surya
+  paket metadata'sı, torchvision'ın `.pyd` dosyaları (yoksa Surya import edilemiyor).
+- İlk sayfa maliyeti (~25 s) her açılışta yeniden ödeniyor, yalnızca yeni kurulumda değil:
+  aynı şekli yeni bir süreç yine 23.7 s'de işledi. Açılıştaki ısınma koşusu bu yüzden önemli.
+- Paket yalnızca gfx1200 kartlar için; NVIDIA/CPU ayrı paket ister.
