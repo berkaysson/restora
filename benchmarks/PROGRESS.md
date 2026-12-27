@@ -6,14 +6,14 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
 
 | Adım | Commit | Senaryo | Önce | Sonra | Sonuç |
 |---|---|---|---:|---:|---|
-| 1. E12 foreign keys | `5673381` | — | — | — | Doğruluk düzeltmesi; performans ölçülmedi |
-| 2. E7 WAL + synchronous=NORMAL | `64b1438` | 200 sayfa, 2 worker, A/B ×3 | 39.41 s | 39.32 s | **Ölçülebilir fark yok** |
-| 3. E6 hedefli sorgular | `a97a6f0` | 200 sayfa, 2 worker, A/B ×3 | 37.49 s (320 sayfa/dk) | 26.31 s (456 sayfa/dk) | **%30 daha hızlı**; DB toplamı 20.1 s → 7.2 s |
+| 1. E12 foreign keys | `11d6e38` | — | — | — | Doğruluk düzeltmesi; performans ölçülmedi |
+| 2. E7 WAL + synchronous=NORMAL | `0e2a47e` | 200 sayfa, 2 worker, A/B ×3 | 39.41 s | 39.32 s | **Ölçülebilir fark yok** |
+| 3. E6 hedefli sorgular | `61d78b1` | 200 sayfa, 2 worker, A/B ×3 | 37.49 s (320 sayfa/dk) | 26.31 s (456 sayfa/dk) | **%30 daha hızlı**; DB toplamı 20.1 s → 7.2 s |
 | | | 20 sayfa, 2 worker, A/B ×3 | 2.76 s | 2.71 s | Fark yok (beklenen: küçük belgede tam okuma zaten ucuzdu) |
-| E16 PDFium kilidi (düzeltme) | `fca4be3` | 200 sayfa, 2 worker, A/B ×3 | 25.93 s | 33.57 s | **%30 daha yavaş**, ama yarış durumu kapandı (aşağıya bkz.) |
-| 4a. Kalıcı DB bağlantısı | `27ada59` | 200 sayfa, 2 worker, A/B ×3 | 33.46 s | 32.24 s | DB sıcak yol 6.88 s → 0.32 s (**-%95**); toplam -%4 |
+| E16 PDFium kilidi (düzeltme) | `0bf800e` | 200 sayfa, 2 worker, A/B ×3 | 25.93 s | 33.57 s | **%30 daha yavaş**, ama yarış durumu kapandı (aşağıya bkz.) |
+| 4a. Kalıcı DB bağlantısı | `747c671` | 200 sayfa, 2 worker, A/B ×3 | 33.46 s | 32.24 s | DB sıcak yol 6.88 s → 0.32 s (**-%95**); toplam -%4 |
 | | | 20 sayfa, 2 worker, A/B ×3 | 3.38 s | 3.26 s | DB 0.71 s → 0.05 s |
-| 5. E13 kuyruk iptal sayacı | `ca60fe9` | — | — | — | Doğruluk düzeltmesi; yalnızca iptal anında çalışır, performans ölçülmedi |
+| 5. E13 kuyruk iptal sayacı | `ec1a0af` | — | — | — | Doğruluk düzeltmesi; yalnızca iptal anında çalışır, performans ölçülmedi |
 | 6. E1–E3 katman ayrımı | (bu commit) | 200 sayfa, 2 worker, A/B ×3 | 31.95 s | 32.05 s | **Fark yok** (yapısal değişiklik; beklenen) |
 | | | 20 sayfa, 2 worker, A/B ×3 | 3.15 s | 3.24 s | Fark gürültü içinde (~90 ms) |
 
@@ -159,7 +159,7 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
 | Surya modelleri | 2.96 GB | 2.96 GB |
 
 - ROCm paketi yerel sunucudan indirme, doğrulama ve açma dahil ~17 s'de kuruldu.
-- Oturum başındaki kodla (`016f176`) aynı 3 sayfa: metin, satır güveni ve blok etiketleri birebir
+- Oturum başındaki kodla (`88d69c9`) aynı 3 sayfa: metin, satır güveni ve blok etiketleri birebir
   aynı; ısınmış süreler aynı (7.2 / 7.1 / 3.5 s). İlk sayfa 23.5 → 7.3 s (bu sayfa ısınınca 7.2 s).
 - CPU paketi iki sayfada GPU ile birebir aynı metni verdi; yoğun sayfa 117 s (GPU 7.1 s), 6.2 GB RAM.
 - OCR'sız akış (`--no-ocr`, 20 sayfa, ikişer koşu): sayfa toplamı 6.36 / 6.40 → 6.74 / 6.27 s (fark gürültü).

@@ -46,7 +46,7 @@ Bu yüzden sıra şöyle: **ölç → Python'da düzelt → worker'ı ayır → 
 | E13 | `cancel_job` başka işlere ait sayfaları kuyruğa geri koyarken bitmemiş iş sayacını şişiriyor | `async_processing_queue.py` | ✅ Düzeltildi: alınan her öğe için `task_done`; sayaç tutarlı, `queue.join()` dönüyor |
 | E14 | SQLite çağrıları async kod içinde senkron çalışıyor | Repository + use case'ler | Event loop bloklanıyor; 200 sayfada hız 459 → 318 sayfa/dk |
 | E15 | `_group_lines_into_blocks` çıktısı kaydedilmeden atılıyor; frontend'deki `SectionView` hiçbir yerde kullanılmıyor | `surya_ocr_engine.py`, `SectionView.tsx` | ✅ Karar (9. adım): olduğu gibi kalıyor; kod silinmiyor, arayüz değişmiyor. Rust'a taşınmaz |
-| E16 | PDFium thread-safe değil; iki worker aynı anda rasterize edince sayfalar "Data format error" ile düşüyor | `engine/preprocessor.py` | ✅ Düzeltildi (`fca4be3`): süreç genelinde `PDFIUM_LOCK` |
+| E16 | PDFium thread-safe değil; iki worker aynı anda rasterize edince sayfalar "Data format error" ile düşüyor | `engine/preprocessor.py` | ✅ Düzeltildi (`0bf800e`): süreç genelinde `PDFIUM_LOCK` |
 
 ---
 
@@ -106,17 +106,17 @@ Kurallar:
 Ölçümler `benchmarks/PROGRESS.md` dosyasına işlenir.
 
 Tamamlananlar:
-- [x] **1. E12** foreign keys açık (`5673381`); gerçek `restora.db`'deki 1505 yetim sayfa satırı yedek alınarak silindi (27.2 MB → 7.7 MB, yedek: `backend/restora.db.bak`).
-- [x] **2. E7** WAL + `synchronous=NORMAL` (`64b1438`). Ölçülebilir hız farkı yok; eşzamanlı okuma/yazma için tutuldu.
-- [x] **3. E6** hedefli sorgular: `get_summary`, `get_page`, `count_completed_pages` (`a97a6f0`). 200 sayfa: 37.5 s → 26.3 s.
-- [x] **E16** PDFium kilidi (`fca4be3`). Sayfa düşmeleri bitti; OCR'sız benchmark'ta rasterize seri olduğu için %30 maliyet (gerçek OCR'da önemsiz).
-- [x] **4a. E14 (kısmi)** tek, uzun ömürlü, kilitli SQLite bağlantısı (`27ada59`). DB sıcak yol 6.9 s → 0.3 s.
+- [x] **1. E12** foreign keys açık (`11d6e38`); gerçek `restora.db`'deki 1505 yetim sayfa satırı yedek alınarak silindi (27.2 MB → 7.7 MB, yedek: `backend/restora.db.bak`).
+- [x] **2. E7** WAL + `synchronous=NORMAL` (`0e2a47e`). Ölçülebilir hız farkı yok; eşzamanlı okuma/yazma için tutuldu.
+- [x] **3. E6** hedefli sorgular: `get_summary`, `get_page`, `count_completed_pages` (`61d78b1`). 200 sayfa: 37.5 s → 26.3 s.
+- [x] **E16** PDFium kilidi (`0bf800e`). Sayfa düşmeleri bitti; OCR'sız benchmark'ta rasterize seri olduğu için %30 maliyet (gerçek OCR'da önemsiz).
+- [x] **4a. E14 (kısmi)** tek, uzun ömürlü, kilitli SQLite bağlantısı (`747c671`). DB sıcak yol 6.9 s → 0.3 s.
 - [x] **5. E13** `cancel_job` alınan her öğe için `task_done` çağırıyor; bitmemiş iş sayacı tutarlı. Son `xfail` testi normal teste döndü (1129 test geçiyor).
 - [x] **6. E1–E3** `IPageRasterizer` + `PdfiumRasterizer` (`PDFIUM_LOCK` taşındı), `IFileStorage.get_page_image_path`, `isinstance` kalktı, `ILogger` use case'lere enjekte ediliyor; `application/` yalnızca `domain`'e bağımlı (katman testi). Hız farkı yok (A/B).
 - [x] **7. E8** Açılışta `RecoverUnfinishedPagesUseCase`: `PENDING`/`PROCESSING` sayfalar (`list_unfinished_pages`, tek sorgu) belge ve sayfa sırasıyla yeniden kuyruğa alınıyor; `PROCESSING` → `PENDING`; kaynak dosyası silinmişse sayfa `FAILED`. `init_db` artık kuyruktan önce çalışıyor. 1154 test geçiyor.
 - [x] **8. E9** Sayfa confidence'ı satır confidence'larının ortalaması (`average_line_confidence`; satırsız sayfa 0.0). `processing_time` artık ölçülen süre (eskiden DB'de 0). Reprocess eski JSON'lardaki 0.95'e güvenmeyip satırlardan hesaplıyor. `scripts/backfill_page_metrics.py` gerçek DB'deki 522 sayfayı düzeltti (yedek: `backend/restora-before-e9.db.bak`): 487'si ≥ 0.95, 13'ü < 0.80, 12'si satırsız. 1164 test geçiyor.
 - [x] **9. E15** Kullanıcı kararı: gruplama kodu ve `SectionView` olduğu gibi kalıyor (silinmiyor, arayüze bağlanmıyor). Kod değişikliği yok. Aşama 4'te `restora-layout` gruplamayı taşımaz.
-- [x] `backend/restora.db` git takibinden çıkarıldı ve `.gitignore`'a eklendi (`a115197`); eski commit'lerde hâlâ duruyor.
+- [x] `backend/restora.db` git takibinden çıkarıldı ve `.gitignore`'a eklendi (`62d2f49`); eski commit'lerde hâlâ duruyor.
 
 Plandan çıkarılanlar (gerekçeli):
 - ~~**4b.** Repository arayüzünü async yapmak~~ — 4a'dan sonra 200 sayfada toplam DB süresi 0.3 s (sayfa başına ~1.5 ms); event loop blokajı pratikte kalmadı. Async repository Aşama 4'te SQLx ile doğal olarak gelecek.
@@ -149,7 +149,7 @@ Hedef maddeler:
 ### Aşama 3: Tauri kabuğu ve tek kurulum dosyası
 **Amaç:** Kullanıcıya `RestoraSetup.exe` vermek. Backend henüz Python.
 
-- [x] **E10** (öne alındı, `fe3497f` + sonraki commit): ayrı bir `transport` modülü yerine mevcut katmanlar kullanıldı (kullanıcı kararı: "api ve services yeter"). `BASE_URL` yalnızca `api/client.ts`'te okunuyor (`toWebSocketUrl`, `toAssetUrl`); WebSocket'ler `RealtimeService`, resim adresleri `DocumentsQueryService.pageImageUrl`, iptal `OcrActionService.cancelDocument`. Kullanılmayan `LEGACY` adresleri ve `DocumentService` silindi. Tauri'de değişecek tek yer `api/client.ts`.
+- [x] **E10** (öne alındı, `99fd5d6` + sonraki commit): ayrı bir `transport` modülü yerine mevcut katmanlar kullanıldı (kullanıcı kararı: "api ve services yeter"). `BASE_URL` yalnızca `api/client.ts`'te okunuyor (`toWebSocketUrl`, `toAssetUrl`); WebSocket'ler `RealtimeService`, resim adresleri `DocumentsQueryService.pageImageUrl`, iptal `OcrActionService.cancelDocument`. Kullanılmayan `LEGACY` adresleri ve `DocumentService` silindi. Tauri'de değişecek tek yer `api/client.ts`.
 - [x] **3.1a** Monorepo düzeni: `frontend/` → `apps/frontend/` (yalnızca taşıma, kod değişikliği yok).
 - [x] **3.1b** `apps/desktop/` (Tauri 2, `src-tauri`) iskeleti. Dev penceresi ve gömülü frontend'li debug exe, elle başlatılan backend ile denendi (belge listesi, sayfa görseli, WebSocket'ler). İkon hâlâ Tauri'nin varsayılanı; NSIS paketi henüz denenmedi.
 - [x] **3.2** FastAPI backend PyInstaller ile `restora-api.exe` (klasör paketi, 55 MB) oldu; Tauri başlatıp durduruyor. Boş portu exe kendisi alıp hazır olunca stdout'a yazıyor, frontend adresi `backend_url` komutuyla alıyor; modeller yüklenirken hazırlık ekranı var. Pencere kapanınca ya da çökünce stdin kapanıyor, backend ve worker da kapanıyor (~1–2 s). İkinci açılış mevcut pencereyi öne getiriyor. Şimdilik worker `backend/venv-gpu`'dan, veri `backend/`'den geliyor (yollar derleme sırasında repodan alınır; worker 3.3'te exe oldu).

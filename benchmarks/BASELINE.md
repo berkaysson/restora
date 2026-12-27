@@ -5,7 +5,7 @@ Komutlar ve aşama tanımları için bkz. [README.md](README.md).
 
 ## 1. OCR olmadan (`--no-ocr`)
 
-- Tarih: 2026-12-13, commit `c9144ff`
+- Tarih: 2026-12-13, commit `f8e943e`
 - Ortam: Windows 11, 12 çekirdek, 17.1 GB RAM, Python 3.15.2, GPU yok
 - Girdi: `make_sample_pdf.py` ile üretilen sentetik PDF'ler (seed 42)
 
@@ -29,7 +29,7 @@ Okuma:
 GPU ölçümleri yalnızca 20 sayfalık örnekle yapılır (kullanıcı kararı, 2026-12-15: her test birkaç
 dakikayı geçmesin; 200 sayfa GPU'da ~50 dk sürer). 200 sayfalık örnek yalnızca `--no-ocr` için kalır.
 
-- Tarih: 2026-12-15, commit `c5cab96`
+- Tarih: 2026-12-15, commit `ff887da`
 - Ortam: Windows 11, Ryzen 5 5600 (12 iş parçacığı), 16 GB RAM, **AMD Radeon RX 9060 XT 16 GB (gfx1200)**,
   Python 3.12.10, torch 2.15.0+rocm10.2.0, surya-ocr 0.17.1 (`backend/venv-gpu`, bkz. `backend/requirements-rocm.txt`)
 - Girdi: `sample_20.pdf` (seed 42)
