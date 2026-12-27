@@ -230,8 +230,12 @@ class WorkerProcess:
         if self._process and self._process.poll() is None:
             self._process.kill()
 
-    async def stop(self, timeout: float = 10.0) -> None:
-        """Ask the worker to finish what it has, then exit; kill it if it does not."""
+    async def stop(self, timeout: float = 2.0) -> None:
+        """Ask the worker to exit; kill it if it is busy.
+
+        Nobody waits for its pages any more (they are read again on the next
+        start), and the first GPU call can block it for ten seconds.
+        """
         if self._process is None:
             return
         if not self.exited:

@@ -19,14 +19,18 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    code = asyncio.run(serve(protocol_in, protocol_out))
-    # After "shutdown" the stdin reader thread is still blocked in readline().
-    # A normal interpreter exit then aborts ("could not acquire lock for
-    # <stdin> at interpreter shutdown, possibly due to daemon threads"), so
-    # flush and leave without finalizing.
-    protocol_out.flush()
-    sys.stderr.flush()
-    os._exit(code)
+
+    async def run() -> None:
+        code = await serve(protocol_in, protocol_out)
+        # Leave without finalizing. asyncio.run would wait for the GPU thread
+        # (a warm-up, or a page nobody waits for any more), and after "shutdown"
+        # the stdin reader still blocks in readline(), which aborts a normal
+        # interpreter exit ("could not acquire lock for <stdin>").
+        protocol_out.flush()
+        sys.stderr.flush()
+        os._exit(code)
+
+    asyncio.run(run())
 
 
 if __name__ == "__main__":

@@ -156,7 +156,7 @@ Hedef maddeler:
 - [x] **3.3** Surya worker `surya-worker.exe` oldu (`workers/surya/surya-worker.spec`, 2.5 GB, yalnızca gfx1200; ölçümler `PROGRESS.md`). Backend onu Tauri'nin verdiği yoldan (`RESTORA_OCR_WORKER_EXE`) başlatıyor; çalışan uygulamada Python süreci kalmadı. Paket şimdilik `workers/surya/dist`'ten çalışıyor.
 - [x] **3.4** OCR modelleri arka planda yükleniyor (kullanıcı isteği): API 1.6 s'de hazır (önceden 11–31 s), pencere hemen kullanılabiliyor. Model yüklenirken eklenen sayfalar kuyrukta bekliyor (`main.start_processing`), ilerleme ekranı bunu söylüyor; iptal bu sırada da çalışıyor.
 - [ ] Worker paketi installer'a gömülmez; karta uygun paket ilk açılışta indirilir (sıkıştırılmış ~875 MB).
-- [ ] Açılışta kısa bir GPU ısınma koşusu: ROCm yeni şekilleri ilk kez görünce derliyor; ısınmamış ilk belge ~%70 yavaş (bkz. `PROGRESS.md` 10b). 3.3'te görüldü: ilk sayfanın ~25 s'lik maliyeti her açılışta ödeniyor.
+- [x] **3.5** (ilk gerçek sayfa 23.3 → 4.4 s, bkz. `PROGRESS.md`) Açılışta kısa bir GPU ısınma koşusu: ROCm yeni şekilleri ilk kez görünce derliyor; ısınmamış ilk belge ~%70 yavaş (bkz. `PROGRESS.md` 10b). 3.3'te görüldü: ilk sayfanın ~25 s'lik maliyeti her açılışta ödeniyor.
 - [ ] Model ağırlıkları installer'a gömülmez. İlk açılışta ilerleme göstergesiyle `%LOCALAPPDATA%/Restora/models` klasörüne indirilir.
 - [ ] Veri klasörü (DB + uploads) `%APPDATA%/Restora` altına taşınır; eski `backend/restora.db` için tek seferlik taşıma yapılır.
 - [ ] NSIS installer; CPU runtime varsayılan, CUDA runtime ayrıca indirilir.

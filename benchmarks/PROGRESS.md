@@ -136,3 +136,15 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
 - İlk sayfa maliyeti (~25 s) her açılışta yeniden ödeniyor, yalnızca yeni kurulumda değil:
   aynı şekli yeni bir süreç yine 23.7 s'de işledi. Açılıştaki ısınma koşusu bu yüzden önemli.
 - Paket yalnızca gfx1200 kartlar için; NVIDIA/CPU ayrı paket ister.
+
+### 3.5: açılışta GPU ısınması (2026-12-27, RX 9060 XT)
+- İlk sayfadaki beklemenin 13–17 s'si tespit modelinin ilk çağrısı; bunun ~10 s'si süreçteki ilk
+  konvolüsyon (MIOpen açılışı). `AMD_COMGR_CACHE` fark ettirmedi.
+- Worker, modeller yüklenince 6 satırlık bir A4 örneği okuyor (yalnızca GPU'da, ~19 s, arka planda).
+
+| İlk gerçek sayfa | Süre |
+|---|---:|
+| Isınma yok | 22.8 s |
+| Boş sayfayla ısınma | 4.6 s |
+| 6 satırlı sayfayla ısınma | 4.2 s |
+| Uygulanan hâli: hemen istenen sayfa / 25 s sonra istenen sayfa | 23.3 s / 4.4 s |

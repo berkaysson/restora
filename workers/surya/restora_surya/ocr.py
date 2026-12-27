@@ -13,7 +13,7 @@ with bounding boxes, confidence scores, and semantic labels for each line.
 import logging
 import os
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from . import models
 from .batcher import GpuBatcher
 
@@ -63,6 +63,26 @@ def _infer_batch(images: list) -> list:
 
 #: The only path to the GPU: one batch at a time.
 _batcher = GpuBatcher(_infer_batch, OCR_BATCH_SIZE)
+
+
+def _sample_page() -> Image.Image:
+    """An A4 page with a few lines: the size and content a scanned page has."""
+    page = Image.new("RGB", (1786, 2526), "white")
+    draw = ImageDraw.Draw(page)
+    font = ImageFont.load_default(size=36)
+    for line in range(6):
+        draw.text((200, 250 + 70 * line), "The quick brown fox jumps over the lazy dog", "black", font)
+    return page
+
+
+async def warm_up() -> None:
+    """Read a sample page, so that the first real page does not pay for GPU start-up.
+
+    The first convolution in a process takes ~10 s on ROCm, and more kernels
+    are compiled on first use. Goes through the batcher like any page: a real
+    page that arrives meanwhile runs right after it.
+    """
+    await _batcher.submit(_sample_page())
 
 
 async def run_ocr(image_path: str) -> tuple[str, dict]:

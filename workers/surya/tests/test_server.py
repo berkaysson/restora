@@ -52,6 +52,10 @@ class FakeOcr:
 
     def __init__(self):
         self.seen = []
+        self.warm_ups = 0
+
+    async def warm_up(self):
+        self.warm_ups += 1
 
     async def run_ocr(self, path):
         self.seen.append(path)
@@ -253,3 +257,31 @@ def test_contract_layout_matches_real_run_ocr_output(tmp_path, monkeypatch):
     _, layout = asyncio.run(ocr.run_ocr(str(path)))
 
     validate("layout", layout)
+
+
+def _initialize(device, ocr, times=1):
+    async def main():
+        server = WorkerServer(lambda line: None, models=FakeModels(), ocr=ocr, device=lambda: device)
+        for _ in range(times):
+            await server.initialize({})
+        if server._warm_up_task:
+            await server._warm_up_task
+
+    asyncio.run(main())
+    return ocr.warm_ups
+
+
+def test_the_gpu_is_warmed_up_once_after_the_models_load():
+    assert _initialize("cuda: AMD Radeon RX 9060 XT", FakeOcr(), times=2) == 1
+
+
+def test_a_cpu_is_not_warmed_up():
+    assert _initialize("cpu", FakeOcr()) == 0
+
+
+def test_a_failed_warm_up_does_not_stop_the_worker():
+    class Failing(FakeOcr):
+        async def warm_up(self):
+            raise RuntimeError("out of memory")
+
+    _initialize("cuda: x", Failing())

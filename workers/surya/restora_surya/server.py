@@ -18,6 +18,7 @@ import asyncio
 import json
 import logging
 import threading
+import time
 from typing import Any, BinaryIO, Callable, Dict, Optional
 
 from . import PROTOCOL
@@ -89,6 +90,7 @@ class WorkerServer:
         self._ocr = ocr
         self._device = device
         self._tasks: set = set()
+        self._warm_up_task: Optional[asyncio.Task] = None
         self.stopping = asyncio.Event()
 
     # -- transport -----------------------------------------------------------
@@ -177,7 +179,20 @@ class WorkerServer:
     async def initialize(self, params: dict) -> dict:
         if not await asyncio.to_thread(self._models.load_models):
             raise RpcError(MODEL_LOAD_FAILED, "Surya models could not be loaded (see worker stderr)")
-        return {"models_loaded": True, "device": self._device()}
+        device = self._device()
+        # Not one of self._tasks: nobody waits for it, a shutdown least of all.
+        if self._warm_up_task is None and device and device.startswith("cuda"):
+            self._warm_up_task = asyncio.create_task(self._warm_up())
+        return {"models_loaded": True, "device": device}
+
+    async def _warm_up(self) -> None:
+        started = time.perf_counter()
+        try:
+            await self._ocr.warm_up()
+        except Exception as error:  # only costs the first page its head start
+            log.warning("GPU warm-up failed: %s", error)
+        else:
+            log.info("GPU warmed up in %.1f s", time.perf_counter() - started)
 
     async def recognize_batch(self, params: dict) -> dict:
         images = params.get("images")

@@ -91,7 +91,7 @@
     },
 
     "initialize_params": {
-      "description": "Loads the models (first run downloads ~2 GB of weights). Calling it again is a no-op.",
+      "description": "Loads the models (first run downloads ~2 GB of weights). Calling it again is a no-op. On a GPU the worker then warms it up by itself; a page that arrives meanwhile waits for that.",
       "type": "object",
       "maxProperties": 0
     },
