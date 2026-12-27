@@ -10,7 +10,8 @@ on startup it launches the worker and sends `initialize`, sends each page as a
 `recognize_batch`, restarts the worker if it exits or stops answering `health`
 (retrying the page once), and forwards its log records to the UI log panel.
 The interpreter is `RESTORA_OCR_WORKER_PYTHON`, or the backend's own if unset;
-it needs this folder's requirements and torch.
+it needs this folder's requirements and torch. If `RESTORA_OCR_WORKER_EXE` is
+set, the backend runs that packaged worker instead; the desktop app does.
 
 ## Layout
 
@@ -44,6 +45,18 @@ Requests may overlap; answers come back by `id`. Closing stdin also stops the
 worker. Settings: `RESTORA_OCR_BATCH_SIZE` (default 1, see
 `benchmarks/PROGRESS.md` step 10b) and `TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL`
 (set to 1 unless you set it).
+
+## Packaging
+
+With the Python whose torch should be in the package, from this folder:
+
+```powershell
+..\..\backend\venv-gpu\Scripts\python.exe -m pip install -r requirements-build.txt
+..\..\backend\venv-gpu\Scripts\python.exe -m PyInstaller --noconfirm surya-worker.spec
+```
+
+This writes `dist/surya-worker/` (2.5 GB with ROCm for gfx1200). It needs no
+Python, but only suits that GPU family. Model weights are not included.
 
 ## Tests
 

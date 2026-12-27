@@ -1,5 +1,8 @@
 *.pyc
 __pycache__/
 .pytest_cache/
+# PyInstaller çıktısı (surya-worker.spec)
+build/
+dist/
 # Yerel kitap içeriği taşır, repoya girmez (bkz. tests/tools/capture_layout_golden.py)
 tests/fixtures/layout_golden_local/

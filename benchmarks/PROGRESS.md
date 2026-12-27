@@ -117,7 +117,7 @@ etkisi küçük adımlar A/B (önceki commit ile art arda, 3'er çalıştırma) 
   koşusu düşünülmeli.
 
 ### 3.3 denemesi: OCR worker'ı PyInstaller ile paketleme (2026-12-27, RX 9060 XT)
-- Deneme paketi repo dışında üretildi; henüz ürüne bağlı değil.
+- Deneme paketi repo dışında üretildi; tarif sonra `workers/surya/surya-worker.spec` oldu (aynı boyut).
 
 | | `venv-gpu` | `surya-worker` paketi |
 |---|---:|---:|

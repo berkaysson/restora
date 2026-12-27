@@ -75,8 +75,8 @@ impl Backend {
 }
 
 fn spawn(exe: &Path) -> std::io::Result<Child> {
-    // Until the OCR worker and the data folder are packaged too (phase 3), both
-    // come from the repository this was built in.
+    // Until the OCR worker is downloaded on first start and the data folder has
+    // moved (phase 3), both come from the repository this was built in.
     let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
         .nth(3)
@@ -88,10 +88,9 @@ fn spawn(exe: &Path) -> std::io::Result<Child> {
         .arg("--data-dir")
         .arg(&backend)
         .env(
-            "RESTORA_OCR_WORKER_PYTHON",
-            backend.join(r"venv-gpu\Scripts\python.exe"),
+            "RESTORA_OCR_WORKER_EXE",
+            repo.join(r"workers\surya\dist\surya-worker\surya-worker.exe"),
         )
-        .env("RESTORA_OCR_WORKER_DIR", repo.join(r"workers\surya"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

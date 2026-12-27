@@ -1,0 +1,2 @@
+# surya-worker.exe (bkz. surya-worker.spec); torch kurulu ortama kurulur.
+pyinstaller

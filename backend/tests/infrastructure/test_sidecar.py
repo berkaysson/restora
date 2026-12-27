@@ -6,7 +6,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-from infrastructure.ocr.worker_ocr_engine import DIR_ENV, WorkerOcrEngine
+from infrastructure.ocr.worker_ocr_engine import EXE_ENV, WorkerOcrEngine
 from server import READY_PREFIX
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -64,6 +64,9 @@ def test_uploads_are_served_from_the_working_directory(tmp_path):
     assert Path(out) == tmp_path / "uploads"
 
 
-def test_the_worker_folder_can_be_set_from_the_environment(tmp_path, monkeypatch):
-    monkeypatch.setenv(DIR_ENV, str(tmp_path))
-    assert WorkerOcrEngine()._cwd == tmp_path
+def test_a_packaged_worker_can_be_set_from_the_environment(tmp_path, monkeypatch):
+    exe = tmp_path / "surya-worker.exe"
+    monkeypatch.setenv(EXE_ENV, str(exe))
+    engine = WorkerOcrEngine()
+    assert engine._command == [str(exe)]
+    assert engine._cwd == tmp_path

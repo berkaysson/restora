@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "scripts": {
     "build:api": "cd ../../backend && venv\\Scripts\\python.exe -m PyInstaller --noconfirm restora-api.spec",
+    "build:worker": "cd ../../workers/surya && ..\\..\\backend\\venv-gpu\\Scripts\\python.exe -m PyInstaller --noconfirm surya-worker.spec",
     "dev": "tauri dev",
     "build": "tauri build"
   },
