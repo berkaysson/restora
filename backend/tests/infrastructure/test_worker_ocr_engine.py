@@ -94,6 +94,32 @@ def test_start_reports_the_device(make_engine, logger):
     assert any("OCR worker ready" in m for m in messages(logger))
 
 
+def test_status_follows_the_worker(make_engine):
+    engine = make_engine()
+    before = engine.status()
+
+    async def main():
+        start = asyncio.create_task(engine.start())
+        await asyncio.sleep(0)  # start() runs up to its first wait
+        starting = engine.status()
+        await start
+        ready = engine.status()
+        engine._worker.kill()
+        while not engine._worker.exited:
+            await asyncio.sleep(0.01)
+        killed = engine.status()
+        await engine.stop()
+        return starting, ready, killed
+
+    starting, ready, killed = asyncio.run(main())
+
+    assert [s.state for s in (before, starting, ready, killed)] == [
+        "stopped", "starting", "ready", "stopped",
+    ]
+    assert ready.device == "fake"
+    assert killed.device is None  # no stale GPU name for a dead worker
+
+
 def test_capabilities_come_from_the_worker(make_engine):
     async def body(engine):
         return await engine.capabilities()

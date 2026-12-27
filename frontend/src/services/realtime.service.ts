@@ -11,6 +11,11 @@ export class RealtimeService {
     return new WebSocket(toWebSocketUrl(ENDPOINTS.WS.LOGS));
   }
 
+  /** OCR engine status (CPU/GPU): sent on connect and on every change */
+  public static openEngineStatusStream(): WebSocket {
+    return new WebSocket(toWebSocketUrl(ENDPOINTS.WS.ENGINE));
+  }
+
   /**
    * Page progress events of one job (page_started, page_completed, page_failed)
    * @param jobId The job identifier

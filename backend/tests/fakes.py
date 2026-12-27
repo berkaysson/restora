@@ -19,6 +19,7 @@ from domain.interfaces import (
 )
 from domain.value_objects.document_status import DocumentStatus
 from domain.value_objects.ocr_capabilities import OcrCapabilities
+from domain.value_objects.ocr_engine_status import OcrEngineStatus
 from domain.value_objects.ocr_result import LayoutData, OCRResult
 
 
@@ -180,3 +181,6 @@ class FakeOCREngine(IOCREngine):
 
     async def capabilities(self) -> OcrCapabilities:
         return OcrCapabilities(engine="fake", engine_version=None, max_batch=1, device="cpu")
+
+    def status(self) -> OcrEngineStatus:
+        return OcrEngineStatus("ready", "cpu")

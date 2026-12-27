@@ -4,6 +4,7 @@ from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.value_objects.document_status import DocumentStatus
 from domain.value_objects.ocr_capabilities import OcrCapabilities
+from domain.value_objects.ocr_engine_status import OcrEngineStatus
 from domain.value_objects.ocr_result import OCRResult, LayoutData
 
 class IDocumentRepository(ABC):
@@ -111,6 +112,11 @@ class IOCREngine(ABC):
     @abstractmethod
     async def capabilities(self) -> OcrCapabilities:
         """Engine name and version, batch limit, device and languages."""
+        pass
+
+    @abstractmethod
+    def status(self) -> OcrEngineStatus:
+        """Current state and device; never starts the engine."""
         pass
 
 class ITaskQueue(ABC):

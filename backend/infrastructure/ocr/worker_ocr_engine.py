@@ -42,6 +42,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from domain.interfaces import ILogger, IOCREngine
 from domain.value_objects.ocr_capabilities import OcrCapabilities
+from domain.value_objects.ocr_engine_status import OcrEngineStatus
 from domain.value_objects.ocr_result import LayoutData, OCRResult, average_line_confidence
 from infrastructure.exceptions import OCREngineException
 
@@ -424,6 +425,13 @@ class WorkerOcrEngine(IOCREngine):
         if self._capabilities is None:
             await self._ensure_worker()
         return self._capabilities
+
+    def status(self) -> OcrEngineStatus:
+        if self._ready and self._worker is not None and not self._worker.exited:
+            return OcrEngineStatus("ready", self.device)
+        if self._starting is not None:
+            return OcrEngineStatus("starting")
+        return OcrEngineStatus("stopped")
 
     # -- OCR -------------------------------------------------------------------
 

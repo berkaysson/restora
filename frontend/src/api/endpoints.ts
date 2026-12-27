@@ -23,6 +23,7 @@ export const ENDPOINTS = {
   // WebSocket Endpoints
   WS: {
     LOGS: "/api/v2/ws/logs",
+    ENGINE: "/api/v2/ws/engine",
     PROGRESS: (jobId: string) => `/api/v2/ws/progress/${jobId}`,
   },
 };

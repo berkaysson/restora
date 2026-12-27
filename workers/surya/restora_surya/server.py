@@ -53,13 +53,20 @@ def _engine_version() -> Optional[str]:
 
 
 def _device() -> Optional[str]:
-    """Device the models run on; only asked once they are loaded (torch is imported)."""
-    try:
-        import torch
+    """Device the loaded model is on; only asked once the models are loaded.
 
-        if torch.cuda.is_available():
-            return f"cuda: {torch.cuda.get_device_name(0)}"
-        return "cpu"
+    Read from the model, not from what torch finds: TORCH_DEVICE can put the
+    models on the CPU of a machine that has a GPU.
+    """
+    try:
+        from . import models
+
+        device = models.foundation_predictor.model.device
+        if device.type == "cuda":
+            import torch
+
+            return f"cuda: {torch.cuda.get_device_name(device)}"
+        return device.type
     except Exception:
         return None
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLogs } from "../context/LogContext";
 import { Terminal, Trash2, X } from "lucide-react";
+import { EngineBadge } from "./logs/EngineBadge";
 
 interface LogsProps {
   onClose?: () => void;
@@ -25,7 +26,8 @@ export const Logs = ({ onClose }: LogsProps) => {
             System Logs
           </span>
         </div>
-        <div className="flex-none gap-2">
+        <div className="flex items-center flex-none gap-2">
+          <EngineBadge />
           <button
             onClick={clearLogs}
             className="btn btn-ghost btn-sm btn-square text-error"

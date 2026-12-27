@@ -43,3 +43,10 @@ export interface DocumentDTO {
   created_at: string;
   updated_at: string;
 }
+
+/** What the OCR engine runs on; device fields are null unless it is ready */
+export interface OcrEngineStatusDTO {
+  state: "starting" | "ready" | "stopped";
+  accelerator: "cpu" | "gpu" | null;
+  device_name: string | null;
+}

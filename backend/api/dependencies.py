@@ -15,6 +15,7 @@ from application.use_cases.list_documents import ListDocumentsUseCase
 from application.use_cases.get_document import GetDocumentUseCase
 from application.use_cases.delete_document import DeleteDocumentUseCase
 from application.use_cases.cancel_document import CancelDocumentUseCase
+from application.use_cases.get_ocr_engine_status import GetOcrEngineStatusUseCase
 from application.use_cases.ingest_external_log import IngestExternalLogUseCase
 from application.use_cases.recover_unfinished_pages import RecoverUnfinishedPagesUseCase
 
@@ -181,6 +182,12 @@ def get_recover_unfinished_pages_use_case() -> RecoverUnfinishedPagesUseCase:
     return RecoverUnfinishedPagesUseCase(
         get_repository(), get_task_queue(), logger=get_logger()
     )
+
+
+def get_ocr_engine_status_use_case(
+    ocr_engine: WorkerOcrEngine = Depends(get_ocr_engine),
+) -> GetOcrEngineStatusUseCase:
+    return GetOcrEngineStatusUseCase(ocr_engine)
 
 
 def get_ingest_external_log_use_case(
