@@ -4,6 +4,7 @@ import { useTextLayout } from "../../../hooks/useTextLayout";
 import { TextLineEdit } from "./TextLineEdit";
 import { TextLineActions } from "./TextLineActions";
 import { LABEL_COLORS, DEFAULT_COLOR } from "../constants";
+import { useMessages } from "../../../i18n";
 
 interface PositionedTextLineProps {
   line: TextLine;
@@ -50,6 +51,7 @@ export const PositionedTextLine: React.FC<PositionedTextLineProps> = ({
   onDelete,
   medianLineHeight,
 }) => {
+  const t = useMessages();
   const { position, fontSize } = useTextLayout({
     bbox: line.bbox,
     text: line.text,
@@ -140,7 +142,11 @@ export const PositionedTextLine: React.FC<PositionedTextLineProps> = ({
                 letterSpacing: "0.1em",
               }}
             >
-              {line.layout_labels?.join(", ") || "No Label"}
+              {line.layout_labels?.length ? (
+                <span lang="en">{line.layout_labels.join(", ")}</span>
+              ) : (
+                t.editor.noLabel
+              )}
             </span>
             <span
               className="text-[13px] font-mono font-bold px-3 py-1.5 rounded-lg shadow-2xl whitespace-nowrap"
@@ -149,7 +155,7 @@ export const PositionedTextLine: React.FC<PositionedTextLineProps> = ({
                 color: "#fff",
               }}
             >
-              Doğruluk: {confidencePct}%
+              {t.editor.accuracy(confidencePct)}
             </span>
           </div>
         </>

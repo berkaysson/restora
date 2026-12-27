@@ -1,10 +1,12 @@
 import React from "react";
 import { FileText } from "lucide-react";
+import { useMessages } from "../../../i18n";
 
 /**
  * Empty state component displayed when no text data is available
  */
 export const EditorEmptyState: React.FC = () => {
+  const t = useMessages();
   return (
     <div className="relative flex flex-col items-center justify-center w-full h-full gap-6 overflow-hidden border-l bg-base-200/50 text-base-content/40 border-base-200">
       <div
@@ -20,10 +22,10 @@ export const EditorEmptyState: React.FC = () => {
       </div>
       <div className="space-y-1 text-center">
         <h3 className="text-lg font-semibold text-base-content/70">
-          Henüz metin yok
+          {t.editor.empty}
         </h3>
         <p className="text-sm max-w-50">
-          İşlem yapmak için bir belge yükleyin veya OCR işlemini başlatın.
+          {t.editor.emptyHint}
         </p>
       </div>
     </div>

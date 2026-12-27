@@ -20,6 +20,7 @@ import {
   calculateMedianLineHeight,
 } from "./useTextLayout";
 import { DocumentsQueryService } from "../services/documents-query.service";
+import { currentMessages } from "../i18n";
 
 /** jsPDF is only loaded for an export: it is a third of the app's code. */
 const createPdf = async (): Promise<jsPDF> => {
@@ -272,7 +273,7 @@ export function usePdfExport() {
         doc.setFont("Roboto", "normal");
         doc.setFontSize(9);
         doc.setTextColor(150, 150, 150);
-        doc.text(`--- Sayfa ${pageNum} ---`, PAGE_WIDTH / 2, currentY, { align: "center" });
+        doc.text(currentMessages().export.pageSeparator(pageNum), PAGE_WIDTH / 2, currentY, { align: "center" });
         currentY += 25;
 
         for (const group of groups) {
@@ -363,7 +364,7 @@ export function usePdfExport() {
         );
 
         if (pagesToExport.length === 0) {
-          alert("Dışa aktarılacak sayfa bulunamadı.");
+          alert(currentMessages().export.noPages);
           return;
         }
 
@@ -386,7 +387,7 @@ export function usePdfExport() {
         }
       } catch (error) {
         console.error("Export Error:", error);
-        alert("Dosya oluşturulurken hata oluştu.");
+        alert(currentMessages().export.failed);
       } finally {
         setIsExporting(false);
       }

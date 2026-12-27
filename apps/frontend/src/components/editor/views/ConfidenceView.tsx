@@ -2,6 +2,7 @@ import React from "react";
 import type { TextLine } from "../../../types";
 import { calculateTextLayout } from "../../../hooks/useTextLayout";
 import { LABEL_COLORS, DEFAULT_COLOR } from "../constants";
+import { useMessages } from "../../../i18n";
 
 interface ConfidenceViewProps {
   textLines: TextLine[];
@@ -50,6 +51,7 @@ export const ConfidenceView: React.FC<ConfidenceViewProps> = ({
   isLineHidden,
   medianLineHeight,
 }) => {
+  const t = useMessages();
   const renderedDocHeight = 1000 / aspectRatio;
 
   return (
@@ -145,7 +147,11 @@ export const ConfidenceView: React.FC<ConfidenceViewProps> = ({
                     letterSpacing: "0.1em",
                   }}
                 >
-                  {line.layout_labels?.join(", ") || "No Label"}
+                  {line.layout_labels?.length ? (
+                <span lang="en">{line.layout_labels.join(", ")}</span>
+              ) : (
+                t.editor.noLabel
+              )}
                 </span>
                 <span
                   className="text-[13px] font-mono font-bold px-3 py-1.5 rounded-lg shadow-2xl"
@@ -154,7 +160,7 @@ export const ConfidenceView: React.FC<ConfidenceViewProps> = ({
                     color: "#fff",
                   }}
                 >
-                  Doğruluk: {pct}%
+                  {t.editor.accuracy(pct)}
                 </span>
               </div>
             </div>
@@ -164,7 +170,7 @@ export const ConfidenceView: React.FC<ConfidenceViewProps> = ({
         {/* Legend / Legend Scale */}
         <div className="absolute z-20 flex items-center gap-2 px-3 py-2 border rounded-lg shadow-lg bottom-3 right-3 bg-base-300/80 backdrop-blur-sm border-base-content/10">
           <span className="text-[10px] font-bold font-mono text-base-content/50 uppercase tracking-widest">
-            Kritik (%0)
+            {t.editor.critical}
           </span>
           <div
             className="w-32 h-3 rounded-full"
@@ -174,7 +180,7 @@ export const ConfidenceView: React.FC<ConfidenceViewProps> = ({
             }}
           />
           <span className="text-[10px] font-bold font-mono text-base-content/50 uppercase tracking-widest">
-            Güvenli (%90+)
+            {t.editor.reliable}
           </span>
         </div>
       </div>

@@ -2,12 +2,14 @@ import { useEffect, useRef } from "react";
 import { useLogs } from "../context/LogContext";
 import { Terminal, Trash2, X } from "lucide-react";
 import { EngineBadge } from "./logs/EngineBadge";
+import { useMessages } from "../i18n";
 
 interface LogsProps {
   onClose?: () => void;
 }
 
 export const Logs = ({ onClose }: LogsProps) => {
+  const t = useMessages();
   const { logs, clearLogs } = useLogs();
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -23,7 +25,7 @@ export const Logs = ({ onClose }: LogsProps) => {
         <div className="flex-1 gap-2 text-base-content">
           <Terminal className="w-4 h-4" />
           <span className="font-bold tracking-wider uppercase">
-            System Logs
+            {t.logs.title}
           </span>
         </div>
         <div className="flex items-center flex-none gap-2">
@@ -31,7 +33,7 @@ export const Logs = ({ onClose }: LogsProps) => {
           <button
             onClick={clearLogs}
             className="btn btn-ghost btn-sm btn-square text-error"
-            title="Clear Logs"
+            title={t.logs.clear}
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -40,7 +42,7 @@ export const Logs = ({ onClose }: LogsProps) => {
             <button
               onClick={onClose}
               className="btn btn-ghost btn-sm btn-square"
-              title="Close Logs"
+              title={t.logs.close}
             >
               <X className="w-4 h-4" />
             </button>
@@ -53,7 +55,7 @@ export const Logs = ({ onClose }: LogsProps) => {
         <ul className="space-y-1">
           {logs.length === 0 ? (
             <li className="italic text-base-content/50 select-none">
-              No logs yet... waiting operations...
+              {t.logs.empty}
             </li>
           ) : (
             logs.map((log, index) => {
@@ -67,7 +69,7 @@ export const Logs = ({ onClose }: LogsProps) => {
                   className="flex gap-3 hover:bg-base-300/50 p-1 rounded transition-colors"
                 >
                   <span className="text-base-content/50 shrink-0 select-none">
-                    {new Date(log.timestamp).toLocaleTimeString()}
+                    {new Date(log.timestamp).toLocaleTimeString(t.locale)}
                   </span>
                   <span className="break-all flex-1 text-base-content/80">
                     <span

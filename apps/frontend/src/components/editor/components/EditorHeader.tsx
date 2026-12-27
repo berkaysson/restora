@@ -10,6 +10,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { useEditor } from "../../../context/EditorContext";
+import { useMessages } from "../../../i18n";
 
 export type EditorViewMode = "text-lines" | "layout-blocks" | "confidence";
 
@@ -40,6 +41,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   onViewModeChange,
 }) => {
   const { showLayoutDetails, setShowLayoutDetails } = useEditor();
+  const t = useMessages();
   return (
     <div className="sticky top-0 z-20 flex flex-col gap-1 p-2 border-b shadow-sm border-base-content/5 bg-base-100">
       <div className="flex items-center justify-between">
@@ -53,10 +55,10 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                   ? "btn-primary shadow-lg scale-105 z-10"
                   : "btn-ghost text-base-content/50 hover:text-base-content/80"
               }`}
-              title="Metin Satırları Görünümü"
+              title={t.editor.textViewTitle}
             >
               <AlignLeft size={14} />
-              <span className="hidden sm:inline">Metin</span>
+              <span className="hidden sm:inline">{t.editor.textView}</span>
             </button>
             <button
               onClick={() => onViewModeChange("layout-blocks")}
@@ -65,10 +67,10 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                   ? "btn-secondary shadow-lg scale-105 z-10"
                   : "btn-ghost text-base-content/50 hover:text-base-content/80"
               }`}
-              title="Mizanpaj Blokları Görünümü"
+              title={t.editor.layoutViewTitle}
             >
               <LayoutTemplate size={14} />
-              <span className="hidden sm:inline">Mizanpaj</span>
+              <span className="hidden sm:inline">{t.editor.layoutView}</span>
             </button>
             <button
               onClick={() => onViewModeChange("confidence")}
@@ -77,10 +79,10 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                   ? "btn-warning shadow-lg scale-105 z-10"
                   : "btn-ghost text-base-content/50 hover:text-base-content/80"
               }`}
-              title="Güven Haritası Görünümü"
+              title={t.editor.confidenceViewTitle}
             >
               <Gauge size={14} />
-              <span className="hidden sm:inline">Güven</span>
+              <span className="hidden sm:inline">{t.editor.confidenceView}</span>
             </button>
           </div>
         </div>
@@ -92,7 +94,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
           <summary className="flex items-center min-h-0 gap-3 px-3 py-2 text-xs font-black transition-colors cursor-pointer collapse-title hover:bg-base-content/5">
             <Layers size={16} className="text-secondary" />
             <span className="tracking-tight uppercase">
-              Katman ve Etiket Yönetimi
+              {t.editor.labels}
             </span>
 
             {(hiddenLabels.length > 0 || globalHiddenLabels.length > 0) && (
@@ -103,7 +105,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                   onResetFilters();
                 }}
                 className="z-30 btn btn-ghost btn-xs btn-square text-secondary tooltip tooltip-left"
-                data-tip="Ayarları Sıfırla"
+                data-tip={t.editor.resetLabels}
               >
                 <RotateCcw size={14} strokeWidth={3} />
               </button>
@@ -116,7 +118,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                 <div className="flex items-center gap-1.5 mr-2">
                   <Layers size={14} className="text-secondary" />
                   <span className="text-[11px] font-bold uppercase tracking-wider text-secondary">
-                    Görünüm Ayarları
+                    {t.editor.viewSettings}
                   </span>
                 </div>
                 <div
@@ -124,8 +126,8 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                   onClick={() => setShowLayoutDetails(!showLayoutDetails)}
                   title={
                     showLayoutDetails
-                      ? "Okuma sırası numarasını gizle"
-                      : "Okuma sırası numarasını göster"
+                      ? t.editor.hideReadingOrder
+                      : t.editor.showReadingOrder
                   }
                 >
                   <div
@@ -151,7 +153,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                           : "text-base-content/40"
                       }`}
                     >
-                      Okuma Sırası
+                      {t.editor.readingOrder}
                     </span>
                   </div>
                 </div>
@@ -164,7 +166,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                 <div className="flex items-center gap-1.5 mr-2">
                   <Layers size={14} className="text-secondary" />
                   <span className="text-[11px] font-bold uppercase tracking-wider text-secondary">
-                    Tüm Sayfalar
+                    {t.editor.allPages}
                   </span>
                 </div>
                 {allLabels.map((label) => {
@@ -180,8 +182,8 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                       }`}
                       title={
                         isHidden
-                          ? `Tüm sayfalarda göster: ${label}`
-                          : `Tüm sayfalarda gizle: ${label}`
+                          ? t.editor.showOnAllPages(label)
+                          : t.editor.hideOnAllPages(label)
                       }
                     >
                       {label}
@@ -197,7 +199,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                 <div className="flex items-center gap-1.5 mr-2">
                   <FileText size={14} className="text-primary" />
                   <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
-                    Bu Sayfa
+                    {t.editor.thisPage}
                   </span>
                 </div>{" "}
                 {availableLabels.map((label) => {
@@ -211,7 +213,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                           ? "btn-ghost text-base-content/40 line-through bg-base-300"
                           : "btn-primary text-primary-content"
                       }`}
-                      title={isHidden ? "Göster" : "Gizle"}
+                      title={isHidden ? t.editor.show : t.editor.hide}
                     >
                       {label}
                     </button>

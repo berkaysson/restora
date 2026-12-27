@@ -1,6 +1,7 @@
 import React from "react";
 import type { LayoutBlock } from "../../../types";
 import { LABEL_COLORS, DEFAULT_COLOR } from "../constants";
+import { useMessages } from "../../../i18n";
 
 interface PositionedLayoutBlockProps {
   block: LayoutBlock;
@@ -27,6 +28,7 @@ export const PositionedLayoutBlock: React.FC<PositionedLayoutBlockProps> = ({
   onMouseEnter,
   onMouseLeave,
 }) => {
+  const t = useMessages();
   const [x1, y1, x2, y2] = block.bbox;
   const w = x2 - x1;
   const h = y2 - y1;
@@ -75,6 +77,7 @@ export const PositionedLayoutBlock: React.FC<PositionedLayoutBlockProps> = ({
         }}
       >
         <span
+          lang="en"
           className={`text-[13px] font-black uppercase tracking-wider px-3 py-1.5 rounded-lg shadow-xl whitespace-nowrap transition-opacity duration-150 ${
             isHighlighted ? "opacity-100" : "opacity-0 group-hover:opacity-100"
           }`}
@@ -95,8 +98,7 @@ export const PositionedLayoutBlock: React.FC<PositionedLayoutBlockProps> = ({
             color: "#fff",
           }}
         >
-          Doğruluk:
-          {confidencePct}%
+          {t.editor.accuracy(confidencePct)}
         </span>
       </div>
 

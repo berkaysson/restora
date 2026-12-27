@@ -2,11 +2,13 @@ import React, { useEffect, useRef } from "react";
 import { useLogs } from "../../context/LogContext";
 import { X, CheckCircle2 } from "lucide-react";
 import { WaitingForOcr } from "./WaitingForOcr";
+import { useMessages } from "../../i18n";
+import type { LoadingMessage } from "../../context/LayoutContext";
 
 interface LoadingOverlayProps {
   isOpen: boolean;
   loading: boolean;
-  message?: string;
+  message?: LoadingMessage;
   progress?: number;
   processedPages?: number;
   totalPages?: number;
@@ -17,13 +19,14 @@ interface LoadingOverlayProps {
 export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
   isOpen,
   loading,
-  message = "İşleniyor...",
+  message = "processing",
   progress = 0,
   processedPages = 0,
   totalPages = 0,
   onClose,
   onCancel,
 }) => {
+  const t = useMessages();
   const { logs } = useLogs();
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -47,7 +50,7 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
         <button
           onClick={onClose}
           className="absolute z-10 btn btn-sm btn-circle btn-ghost right-2 top-2"
-          title="Kapat"
+          title={t.close}
         >
           <X className="w-4 h-4" />
         </button>
@@ -65,18 +68,18 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
           </div>
 
           <h2 className="mb-2 text-xl font-bold card-title text-base-content">
-            {isCompleted ? "İşlem Tamamlandı" : "AI İşleniyor"}
+            {isCompleted ? t.overlay.done : t.overlay.running}
           </h2>
 
           <div className="w-full max-w-sm space-y-2">
             <div className="flex justify-between text-xs font-medium text-base-content/60">
               <span>
-                {isCompleted ? "Belge başarıyla analiz edildi" : message}
+                {isCompleted ? t.overlay.doneHint : t.loading[message]}
               </span>
               <span>
                 {totalPages > 0
-                  ? `${processedPages} / ${totalPages} Sayfa`
-                  : `${Math.round(progress)}%`}
+                  ? t.overlay.pages(processedPages, totalPages)
+                  : t.percent(Math.round(progress))}
               </span>
             </div>
             <progress
@@ -98,7 +101,7 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
                   loading ? "bg-success animate-pulse" : "bg-base-content/20"
                 }`}
               ></span>
-              Sistem Günlükleri
+              {t.logs.title}
             </div>
             <div
               ref={scrollRef}
@@ -106,13 +109,13 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
             >
               {recentLogs.length === 0 ? (
                 <span className="italic text-base-content/40">
-                  Henüz günlük kaydı yok...
+                  {t.logs.empty}
                 </span>
               ) : (
                 recentLogs.map((log, idx) => (
                   <div key={idx} className="flex gap-2">
                     <span className="text-base-content/40 shrink-0">
-                      {new Date(log.timestamp).toLocaleTimeString()}
+                      {new Date(log.timestamp).toLocaleTimeString(t.locale)}
                     </span>
                     <span
                       className={`break-all ${
@@ -137,15 +140,15 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
               <button
                 onClick={onCancel}
                 className="btn btn-error btn-outline btn-block text-error hover:text-white"
-                disabled={message === "İşlem iptal ediliyor..."}
+                disabled={message === "cancelling"}
               >
-                {message === "İşlem iptal ediliyor..." ? (
+                {message === "cancelling" ? (
                   <>
                     <span className="loading loading-spinner loading-xs mr-2"></span>
-                    İptal Ediliyor...
+                    {t.loading.cancelling}
                   </>
                 ) : (
-                  "İşlemi İptal Et"
+                  t.overlay.cancel
                 )}
               </button>
             </div>
@@ -154,7 +157,7 @@ export const LoadingOverlay: React.FC<LoadingOverlayProps> = ({
           {isCompleted && (
             <div className="justify-center w-full mt-4 card-actions">
               <button onClick={onClose} className="btn btn-primary btn-block">
-                Devam Et
+                {t.overlay.continue}
               </button>
             </div>
           )}

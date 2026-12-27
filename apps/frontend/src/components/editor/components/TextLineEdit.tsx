@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, X } from "lucide-react";
+import { useMessages } from "../../../i18n";
 
 interface TextLineEditProps {
   editText: string;
@@ -19,6 +20,7 @@ export const TextLineEdit: React.FC<TextLineEditProps> = ({
   onCancel,
   variant = "positioned",
 }) => {
+  const t = useMessages();
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -55,7 +57,7 @@ export const TextLineEdit: React.FC<TextLineEditProps> = ({
         }}
         onMouseDown={(e) => e.stopPropagation()}
         className="btn btn-md btn-success btn-circle shadow-lg"
-        title="Kaydet (Enter)"
+        title={t.editor.saveLine}
       >
         <Check className="w-5 h-5 transition-transform hover:scale-110" />
       </button>
@@ -66,7 +68,7 @@ export const TextLineEdit: React.FC<TextLineEditProps> = ({
         }}
         onMouseDown={(e) => e.stopPropagation()}
         className="btn btn-md btn-error btn-circle shadow-lg"
-        title="İptal (Escape)"
+        title={t.editor.cancelLine}
       >
         <X className="w-5 h-5 transition-transform hover:scale-110" />
       </button>

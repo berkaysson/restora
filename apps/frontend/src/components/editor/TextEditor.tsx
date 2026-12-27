@@ -9,6 +9,7 @@ import { EditorEmptyState, EditorHeader } from "./components";
 import { PositionedView, ListView, LayoutBlocksView, ConfidenceView } from "./views";
 import { ZoomController } from "../common/ZoomController";
 import { PageNavigator } from "../common/PageNavigator";
+import { useMessages } from "../../i18n";
 
 /**
  * TextEditor component for viewing and editing OCR-detected text.
@@ -18,6 +19,7 @@ import { PageNavigator } from "../common/PageNavigator";
  * - Confidence view: Heatmap overlay showing OCR confidence per line
  */
 export const TextEditor: React.FC = () => {
+  const t = useMessages();
   const { fontSize } = useEditor();
   const {
     data,
@@ -183,15 +185,15 @@ export const TextEditor: React.FC = () => {
           <div className="flex flex-col gap-0.5">
             <span className="font-mono text-xs font-black leading-tight tracking-tighter uppercase text-base-content/85">
               {viewMode === "text-lines"
-                ? `${textLines.length} SATIR`
+                ? t.editor.lineCount(textLines.length)
                 : viewMode === "layout-blocks"
-                  ? `${layoutBlocks?.length ?? 0} BLOK`
+                  ? t.editor.blockCount(layoutBlocks?.length ?? 0)
                   : viewMode === "confidence"
-                    ? `%${Math.round(averageConfidence * 100)} GÜVEN`
-                    : `${textLines.length} SATIR`}
+                    ? t.editor.averageConfidence(Math.round(averageConfidence * 100))
+                    : t.editor.lineCount(textLines.length)}
             </span>
             <span className="font-mono text-[10px] font-bold leading-tight text-base-content/60">
-              {hasDimensions ? `${width}x${height}px` : "RAW FLOW"}
+              {hasDimensions ? `${width}x${height}px` : t.editor.rawFlow}
             </span>
           </div>
           <div className="w-px h-5 bg-base-content/10" />

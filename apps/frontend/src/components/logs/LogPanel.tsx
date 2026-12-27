@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Logs } from "../Logs";
 import { Terminal, Activity, Download } from "lucide-react";
+import { useMessages } from "../../i18n";
 
 interface LogPanelProps {
   onOpenOverlay: () => void;
@@ -16,6 +17,7 @@ export const LogPanel: React.FC<LogPanelProps> = ({
   onExportPdf,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const t = useMessages();
 
   return (
     <>
@@ -30,7 +32,7 @@ export const LogPanel: React.FC<LogPanelProps> = ({
           <button
             onClick={onExportPdf}
             className="shadow-xl btn btn-circle btn-primary"
-            title="PDF Olarak İndir"
+            title={t.export.title}
           >
             <Download className="w-5 h-5" />
           </button>
@@ -45,7 +47,7 @@ export const LogPanel: React.FC<LogPanelProps> = ({
           <button
             onClick={onOpenOverlay}
             className="shadow-xl btn btn-circle btn-secondary"
-            title="Yükleme Durumunu Görüntüle"
+            title={t.logs.showStatus}
           >
             <Activity className="w-5 h-5" />
           </button>
@@ -55,7 +57,7 @@ export const LogPanel: React.FC<LogPanelProps> = ({
         <button
           onClick={() => setIsOpen(true)}
           className="shadow-xl btn btn-circle btn-primary"
-          title="Sistem Günlüklerini Aç"
+          title={t.logs.open}
         >
           <Terminal className="w-5 h-5" />
         </button>

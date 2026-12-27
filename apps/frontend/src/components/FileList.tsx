@@ -3,6 +3,7 @@ import { X, Trash2, FileText, Calendar } from "lucide-react";
 
 import type { UploadJob } from "../types";
 import { OcrActionService } from "../services/ocr-action.service";
+import { currentMessages, useMessages } from "../i18n";
 
 interface FileListProps {
   isOpen: boolean;
@@ -11,6 +12,7 @@ interface FileListProps {
 }
 
 export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
+  const t = useMessages();
   const [jobs, setJobs] = useState<UploadJob[]>([]);
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
       const res = await OcrActionService.listUploads();
       const mappedJobs: UploadJob[] = res.data.map((doc) => ({
         id: doc.id,
-        upload_date: new Date(doc.created_at).toLocaleString("tr-TR"),
+        upload_date: doc.created_at,
         original_file: doc.file_path,
         processed_files: doc.pages?.map((p) => p.image_path).filter((path): path is string => Boolean(path)) || [],
         filename: doc.filename,
@@ -68,7 +70,7 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
   };
 
   const handleDelete = async (jobId: string) => {
-    if (!confirm(`Are you sure you want to delete this job?`)) return;
+    if (!confirm(t.files.confirmDelete)) return;
     setDeleting(jobId);
     try {
       await deleteJobApi(jobId);
@@ -80,7 +82,7 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
       });
     } catch (error) {
       console.error("Error deleting job:", error);
-      alert("Error deleting job");
+      alert(currentMessages().files.deleteFailed);
     } finally {
       setDeleting(null);
     }
@@ -88,12 +90,7 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
 
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return;
-    if (
-      !confirm(
-        `Are you sure you want to delete ${selectedIds.size} selected job(s)?`,
-      )
-    )
-      return;
+    if (!confirm(t.files.confirmDeleteSelected(selectedIds.size))) return;
 
     setBulkDeleting(true);
     const idsToDelete = Array.from(selectedIds);
@@ -123,7 +120,7 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
       }
     } catch (error) {
       console.error("Error in bulk delete:", error);
-      alert("Error occurred during bulk deletion");
+      alert(currentMessages().files.deleteSelectedFailed);
     } finally {
       setBulkDeleting(false);
     }
@@ -143,7 +140,7 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <h3 className="text-lg font-bold text-base-content">
-              Yüklenen İşler
+              {t.files.title}
             </h3>
             {jobs.length > 0 && (
               <div className="flex items-center gap-2">
@@ -175,7 +172,7 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
                 ) : (
                   <Trash2 className="w-4 h-4" />
                 )}
-                Delete ({selectedIds.size})
+                {t.files.deleteSelected(selectedIds.size)}
               </button>
             )}
             <button
@@ -194,7 +191,7 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
             </div>
           ) : jobs.length === 0 ? (
             <div className="py-8 text-center text-base-content/50">
-              Dosya/İş bulunamadı
+              {t.files.empty}
             </div>
           ) : (
             <ul className="space-y-2">
@@ -226,15 +223,15 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
                     </div>
                     <div className="flex items-center gap-2 pl-8 text-xs text-base-content/50">
                       <Calendar className="w-3 h-3" />
-                      <span>{job.upload_date}</span>
+                      <span>{new Date(job.upload_date).toLocaleString(t.locale)}</span>
                       {job.total_pages && job.total_pages > 1 && (
                         <span className="ml-2 badge badge-xs badge-ghost">
-                          {job.total_pages} Sayfa
+                          {t.files.pages(job.total_pages)}
                         </span>
                       )}
                       {job.type === "single_page" && (
                         <span className="ml-2 badge badge-xs badge-ghost">
-                          Tek Sayfa
+                          {t.files.singlePage}
                         </span>
                       )}
                     </div>
@@ -245,12 +242,13 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
                       onClick={() => onSelect(job.id)}
                       className="btn btn-xs btn-primary btn-outline"
                     >
-                      Aç
+                      {t.files.open}
                     </button>
                     <button
                       onClick={() => handleDelete(job.id)}
                       disabled={deleting === job.id || bulkDeleting}
                       className="btn btn-xs btn-ghost btn-square text-error"
+                      title={t.files.delete}
                     >
                       {deleting === job.id ? (
                         <span className="loading loading-spinner loading-xs"></span>
@@ -265,11 +263,11 @@ export function FileList({ isOpen, onClose, onSelect }: FileListProps) {
           )}
         </div>
         <form method="dialog" className="modal-backdrop">
-          <button onClick={onClose}>close</button>
+          <button onClick={onClose}>{t.close}</button>
         </form>
       </div>
       <form method="dialog" className="modal-backdrop">
-        <button onClick={onClose}>close</button>
+        <button onClick={onClose}>{t.close}</button>
       </form>
     </dialog>
   );

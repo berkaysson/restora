@@ -2,6 +2,7 @@ import React from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import type { TextLine } from "../../../types";
 import { TextLineEdit } from "./TextLineEdit";
+import { useMessages } from "../../../i18n";
 
 interface ListTextLineProps {
   line: TextLine;
@@ -42,6 +43,7 @@ export const ListTextLine: React.FC<ListTextLineProps> = ({
   onStartEdit,
   onDelete,
 }) => {
+  const t = useMessages();
   // Determine if actions should be visible
   const isActive = isHighlighted || isSelected;
 
@@ -88,7 +90,7 @@ export const ListTextLine: React.FC<ListTextLineProps> = ({
               }}
               onMouseDown={(e) => e.stopPropagation()}
               className="flex items-center justify-center w-9 h-9 rounded-lg shadow-xl bg-primary text-primary-content hover:bg-primary-focus"
-              title="Metni düzenle"
+              title={t.editor.editLine}
             >
               <Pencil className="w-5 h-5" />
             </button>
@@ -99,7 +101,7 @@ export const ListTextLine: React.FC<ListTextLineProps> = ({
               }}
               onMouseDown={(e) => e.stopPropagation()}
               className="flex items-center justify-center w-9 h-9 rounded-lg shadow-xl bg-error text-error-content hover:bg-error/80"
-              title="Satırı sil"
+              title={t.editor.deleteLine}
             >
               <Trash2 className="w-5 h-5" />
             </button>

@@ -16,6 +16,10 @@ import React, {
   useMemo,
   type ReactNode,
 } from "react";
+import type { Messages } from "../i18n";
+
+/** Which of the `loading` texts to show; a key, so it follows a language change. */
+export type LoadingMessage = keyof Messages["loading"];
 
 /**
  * Shape of the Layout context value.
@@ -38,9 +42,9 @@ interface LayoutContextType {
   /** Set loading state */
   setLoading: (loading: boolean) => void;
   /** Current loading status message */
-  loadingMessage: string;
+  loadingMessage: LoadingMessage;
   /** Set loading message */
-  setLoadingMessage: (msg: string) => void;
+  setLoadingMessage: (message: LoadingMessage) => void;
   /** Current progress percentage (0-100) */
   progress: number;
   /** Set progress value */
@@ -84,7 +88,7 @@ export function LayoutProvider({ children }: { children: ReactNode }) {
   const [isFileListOpen, setIsFileListOpen] = useState(false);
   const [isOverlayOpen, setIsOverlayOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [loadingMessage, setLoadingMessage] = useState("İşleniyor...");
+  const [loadingMessage, setLoadingMessage] = useState<LoadingMessage>("processing");
   const [progress, setProgress] = useState(0);
   const [processedPages, setProcessedPages] = useState(0);
   const [totalPages, setTotalPages] = useState(0);

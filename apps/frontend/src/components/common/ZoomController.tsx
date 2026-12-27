@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { useMessages } from "../../i18n";
 
 interface ZoomControllerProps {
   zoom: number;
@@ -29,6 +30,7 @@ export const ZoomController: React.FC<ZoomControllerProps> = ({
   onFitContent,
   onScroll,
 }) => {
+  const t = useMessages();
   return (
     <div className="flex items-center gap-2 p-1 border shadow-2xl bg-base-300/90 backdrop-blur-xl rounded-2xl border-white/10 ring-1 ring-black/20">
       {/* Zoom Controls */}
@@ -38,26 +40,26 @@ export const ZoomController: React.FC<ZoomControllerProps> = ({
         <button
           onClick={onZoomOut}
           className="transition-colors btn btn-ghost btn-circle btn-sm hover:bg-primary/20 hover:text-primary"
-          title="Uzaklaştır (Ctrl + Scroll)"
+          title={t.navigation.zoomOut}
         >
           <ZoomOut size={18} />
         </button>
         <div className="flex flex-col items-center min-w-12">
           <span className="font-mono text-xs font-black text-primary">
-            {Math.round(zoom * 100)}%
+            {t.percent(Math.round(zoom * 100))}
           </span>
         </div>
         <button
           onClick={onZoomIn}
           className="transition-colors btn btn-ghost btn-circle btn-sm hover:bg-primary/20 hover:text-primary"
-          title="Yakınlaştır (Ctrl + Scroll)"
+          title={t.navigation.zoomIn}
         >
           <ZoomIn size={18} />
         </button>
         <button
           onClick={onResetZoom}
           className="transition-colors btn btn-ghost btn-circle btn-sm text-error hover:bg-warning/20"
-          title="100% (Sıfırla)"
+          title={t.navigation.resetZoom}
         >
           <RotateCcw size={16} />
         </button>
@@ -65,7 +67,7 @@ export const ZoomController: React.FC<ZoomControllerProps> = ({
           <button
             onClick={onFitContent}
             className="transition-colors btn btn-ghost btn-circle btn-sm hover:bg-success/20"
-            title="Ekrana Sığdır"
+            title={t.navigation.fit}
           >
             <Maximize size={16} />
           </button>

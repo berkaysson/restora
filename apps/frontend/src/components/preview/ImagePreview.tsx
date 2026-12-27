@@ -5,8 +5,10 @@ import { ZoomController } from "../common/ZoomController";
 import type { TextLine, LayoutBlock } from "../../types";
 import { useAnalysis } from "../../context/AnalysisContext";
 import { DocumentsQueryService } from "../../services/documents-query.service";
+import { useMessages } from "../../i18n";
 
 export const ImagePreview: React.FC = () => {
+  const t = useMessages();
   const { data, highlightIndex, setHighlightIndex, highlightedBlockIndex, setHighlightedBlockIndex, hiddenLabels } =
     useAnalysis();
   const [zoom, setZoom] = useState(1);
@@ -191,7 +193,7 @@ export const ImagePreview: React.FC = () => {
             >
               <img
                 src={DocumentsQueryService.pageImageUrl(data.clean_image)}
-                alt="Scan"
+                alt={t.preview.imageAlt}
                 className="block max-w-none hover:cursor-crosshair"
                 onLoad={onImageLoad}
                 draggable={false}
@@ -287,10 +289,10 @@ export const ImagePreview: React.FC = () => {
             </div>
             <div className="space-y-1 text-center">
               <h3 className="text-lg font-semibold text-base-content/70">
-                Henüz belge yok
+                {t.preview.empty}
               </h3>
               <p className="text-sm max-w-50">
-                İşlem yapmak için bir belge yükleyin veya OCR işlemini başlatın.
+                {t.editor.emptyHint}
               </p>
             </div>
           </div>

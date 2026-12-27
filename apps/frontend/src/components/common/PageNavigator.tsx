@@ -1,8 +1,10 @@
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLayout } from "../../context/LayoutContext";
+import { useMessages } from "../../i18n";
 
 export const PageNavigator: React.FC = () => {
+  const t = useMessages();
   const { currentPage, totalPages, setCurrentPage } = useLayout();
 
   if (totalPages <= 1) return null;
@@ -13,7 +15,7 @@ export const PageNavigator: React.FC = () => {
         onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
         disabled={currentPage <= 1}
         className="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0 hover:bg-base-200/50 text-base-content/70 disabled:bg-transparent disabled:opacity-20"
-        title="Önceki Sayfa"
+        title={t.navigation.previousPage}
       >
         <ChevronLeft size={16} />
       </button>
@@ -42,7 +44,7 @@ export const PageNavigator: React.FC = () => {
         onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
         disabled={currentPage >= totalPages}
         className="btn btn-ghost btn-xs btn-circle h-7 w-7 min-h-0 hover:bg-base-200/50 text-base-content/70 disabled:bg-transparent disabled:opacity-20"
-        title="Sonraki Sayfa"
+        title={t.navigation.nextPage}
       >
         <ChevronRight size={16} />
       </button>

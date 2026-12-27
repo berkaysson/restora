@@ -1,5 +1,6 @@
 import React from "react";
 import { Pencil, Trash2 } from "lucide-react";
+import { useMessages } from "../../../i18n";
 
 interface TextLineActionsProps {
   onEdit: () => void;
@@ -17,6 +18,7 @@ export const TextLineActions: React.FC<TextLineActionsProps> = ({
   onDelete,
   isVisible = false,
 }) => {
+  const t = useMessages();
   return (
     <div
       className={`absolute flex gap-2 transition-opacity -top-4 -right-4 ${isVisible ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
@@ -28,7 +30,7 @@ export const TextLineActions: React.FC<TextLineActionsProps> = ({
         }}
         onMouseDown={(e) => e.stopPropagation()}
         className="flex items-center justify-center w-9 h-9 rounded-lg shadow-xl bg-primary text-primary-content hover:bg-primary-focus"
-        title="Metni düzenle"
+        title={t.editor.editLine}
       >
         <Pencil className="w-5 h-5" />
       </button>
@@ -39,7 +41,7 @@ export const TextLineActions: React.FC<TextLineActionsProps> = ({
         }}
         onMouseDown={(e) => e.stopPropagation()}
         className="flex items-center justify-center w-9 h-9 rounded-lg shadow-xl bg-error text-error-content hover:bg-error/80"
-        title="Satırı sil"
+        title={t.editor.deleteLine}
       >
         <Trash2 className="w-5 h-5" />
       </button>

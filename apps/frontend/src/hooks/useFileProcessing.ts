@@ -17,6 +17,12 @@ import type { PageData } from "../types";
 import { DocumentsQueryService } from "../services/documents-query.service";
 import { OcrActionService } from "../services/ocr-action.service";
 import { RealtimeService } from "../services/realtime.service";
+import { currentMessages } from "../i18n";
+
+const alertError = (error: unknown) => {
+  const t = currentMessages().processing;
+  alert(t.error(error instanceof Error ? error.message : t.unknownError));
+};
 
 /**
  * Hook for handling file uploads and OCR processing.
@@ -63,7 +69,7 @@ export function useFileProcessing() {
   const fetchAllPages = useCallback(
     async (jobId: string) => {
       try {
-        setLoadingMessage("Tüm sayfalar indiriliyor...");
+        setLoadingMessage("loadingPages");
         const res = await DocumentsQueryService.listPages(jobId);
         const pages = res.data;
 
@@ -123,7 +129,7 @@ export function useFileProcessing() {
         addLog(`Frontend: Error fetching all pages: ${e}`, "frontend");
         setLoading(false);
         setIsOverlayOpen(false);
-        alert("Error loading document pages.");
+        alert(currentMessages().processing.loadPagesFailed);
       }
     },
     [
@@ -209,9 +215,7 @@ export function useFileProcessing() {
         setTimeout(async () => {
           await fetchAllPages(jobId);
           if (failed > 0) {
-            alert(
-              `${failed} sayfa işlenemedi. Belgeyi "Dosyalar" listesinden yeniden açarak bu sayfaları tekrar deneyebilirsiniz.`,
-            );
+            alert(currentMessages().processing.pagesFailed(failed));
           }
         }, 500);
       };
@@ -277,7 +281,7 @@ export function useFileProcessing() {
       setLoading(true);
       setIsOverlayOpen(true);
       setProgress(0);
-      setLoadingMessage("Dosya yükleniyor...");
+      setLoadingMessage("uploading");
 
       const file = e.target.files[0];
       e.target.value = ""; // Reset input value to allow selecting same file again
@@ -325,16 +329,14 @@ export function useFileProcessing() {
           await fetchAllPages(jobId);
         } else {
           setActiveJobId(jobId);
-          setLoadingMessage("AI Analizi yapılıyor...");
+          setLoadingMessage("analyzing");
           
           watchProgress(jobId, 30);
         }
       } catch (err) {
         console.error(err);
         addLog(`Frontend: Error during upload - ${err}`, "frontend");
-        alert(
-          `Hata oluştu! ${err instanceof Error ? err.message : "Backend hatası"}`
-        );
+        alertError(err);
         setLoading(false);
         setActiveJobId(null);
       }
@@ -370,7 +372,7 @@ export function useFileProcessing() {
       setCurrentPage(1);
       setSelectedIndex(null);
 
-      setLoadingMessage("Dosya açılıyor...");
+      setLoadingMessage("opening");
       addLog(`Frontend: Opening existing job ${jobId}`, "frontend");
 
       try {
@@ -396,14 +398,14 @@ export function useFileProcessing() {
             setActiveJobId(null);
           } else {
             // Document is processing, open WS progress stream
-            setLoadingMessage("AI Analizi yapılıyor...");
+            setLoadingMessage("analyzing");
             watchProgress(jobId, 0);
           }
         }
       } catch (err) {
         console.error(err);
         addLog(`Frontend: Error opening job - ${err}`, "frontend");
-        alert(`Hata: ${err instanceof Error ? err.message : "Bilinmeyen hata"}`);
+        alertError(err);
         setLoading(false);
         setActiveJobId(null);
       }
@@ -429,7 +431,7 @@ export function useFileProcessing() {
   const cancelProcessing = useCallback(async () => {
     if (!activeJobId) return;
     try {
-      setLoadingMessage("İşlem iptal ediliyor...");
+      setLoadingMessage("cancelling");
       addLog(`Frontend: Cancelling job ${activeJobId}...`, "frontend");
       
       await OcrActionService.cancelDocument(activeJobId);
@@ -448,7 +450,7 @@ export function useFileProcessing() {
     } catch (err) {
       console.error("Cancel failed", err);
       addLog(`Frontend: Cancel failed - ${err}`, "frontend");
-      alert("İptal işlemi başarısız oldu.");
+      alert(currentMessages().processing.cancelFailed);
       clearAnalysis();
       setActiveJobId(null);
       setLoading(false);

@@ -3,6 +3,7 @@ import type { TextLine, LayoutBlock } from "../../../types";
 import { PositionedLayoutBlock } from "../components/PositionedLayoutBlock";
 import { calculateTextLayout } from "../../../hooks/useTextLayout";
 import { useEditor } from "../../../context/EditorContext";
+import { useMessages } from "../../../i18n";
 
 interface LayoutBlocksViewProps {
   layoutBlocks: LayoutBlock[];
@@ -34,6 +35,7 @@ export const LayoutBlocksView: React.FC<LayoutBlocksViewProps> = ({
   isLineHidden,
 }) => {
   const { showLayoutDetails } = useEditor();
+  const t = useMessages();
   return (
     <div
       className="mx-auto transition-all origin-top"
@@ -54,10 +56,10 @@ export const LayoutBlocksView: React.FC<LayoutBlocksViewProps> = ({
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="flex flex-col items-center gap-3 text-base-content/40">
               <span className="font-mono text-base font-medium">
-                Mizanpaj bloğu bulunamadı
+                {t.editor.noBlocks}
               </span>
               <span className="text-sm">
-                Bu sayfa için layout analizi mevcut değil
+                {t.editor.noBlocksHint}
               </span>
             </div>
           </div>

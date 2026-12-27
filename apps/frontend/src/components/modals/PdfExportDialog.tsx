@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Download, X, Layers, BookOpen } from "lucide-react";
 import { DualRangeSlider } from "../ui/DualRangeSlider";
+import { useMessages } from "../../i18n";
 
 interface PdfExportDialogProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
   totalPages,
 }) => {
   const [range, setRange] = useState<[number, number]>([1, totalPages]);
+  const t = useMessages();
   const [startInput, setStartInput] = useState<string>("1");
   const [endInput, setEndInput] = useState<string>(totalPages.toString());
   const [includeChanges, setIncludeChanges] = useState(true);
@@ -87,14 +89,14 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
 
         <h3 className="flex items-center gap-2 mb-6 text-lg font-bold">
           <Download className="w-5 h-5 text-primary" />
-          PDF Olarak İndir
+          {t.export.title}
         </h3>
 
         <div className="space-y-6">
           {/* Format Selector Tabs */}
           <div className="space-y-2">
             <label className="py-0 label">
-              <span className="font-medium label-text">Dışa Aktarma Formatı</span>
+              <span className="font-medium label-text">{t.export.format}</span>
             </label>
             <div className="flex w-full p-1 join bg-base-200/50">
               <button
@@ -108,7 +110,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
                 disabled={isLoading}
               >
                 <Layers size={14} className="mr-1.5" />
-                <span>PDF (Düzen)</span>
+                <span>{t.export.layoutPdf}</span>
               </button>
               <button
                 type="button"
@@ -121,19 +123,19 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
                 disabled={isLoading}
               >
                 <BookOpen size={14} className="mr-1.5" />
-                <span>PDF (Semantik)</span>
+                <span>{t.export.semanticPdf}</span>
               </button>
             </div>
             <p className="text-xs text-base-content/60 leading-relaxed min-h-[32px] px-1">
-              {format === "layout-pdf" && "Metinleri orijinal koordinatlarında konumlandırarak arama yapılabilir PDF üretir."}
-              {format === "semantic-pdf" && "Metinleri okuma sırasına göre akışkan şekilde dizer, başlıkları ve paragrafları düzenler."}
+              {format === "layout-pdf" && t.export.layoutPdfHint}
+              {format === "semantic-pdf" && t.export.semanticPdfHint}
             </p>
           </div>
 
           {/* Page Range Selectors */}
           <div className="flex items-center justify-between text-sm font-medium">
-            <span>Başlangıç: {range[0]}</span>
-            <span>Bitiş: {range[1]}</span>
+            <span>{t.export.from(range[0])}</span>
+            <span>{t.export.to(range[1])}</span>
           </div>
 
           <div className="px-2">
@@ -149,7 +151,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
           <div className="flex gap-4">
             <div className="w-full form-control">
               <label className="label">
-                <span className="label-text">Başlangıç Sayfası</span>
+                <span className="label-text">{t.export.firstPage}</span>
               </label>
               <input
                 type="number"
@@ -165,7 +167,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
             </div>
             <div className="w-full form-control">
               <label className="label">
-                <span className="label-text">Bitiş Sayfası</span>
+                <span className="label-text">{t.export.lastPage}</span>
               </label>
               <input
                 type="number"
@@ -186,7 +188,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
             <label className="flex items-center gap-3 pr-4 cursor-pointer label">
               <span className="flex-1 label-text">
                 <span className="block font-medium">
-                  Değişiklikleri Dahil Et
+                  {t.export.includeChanges}
                 </span>
               </span>
               <input
@@ -198,8 +200,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
               />
             </label>
             <span className="block text-xs text-base-content/60 mt-0.5">
-              Editörde yapılan düzenlemeleri, silinen satırları ve gizlenen
-              bölümleri dışa aktarılan dosyaya yansıtır. Kapalıyken orijinal metin kullanılır.
+              {t.export.includeChangesHint}
             </span>
           </div>
 
@@ -208,7 +209,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
               <label className="flex items-center gap-3 pr-4 cursor-pointer label">
                 <span className="flex-1 label-text">
                   <span className="block font-medium">
-                    Satır Sonu Hece Birleştirme
+                    {t.export.mergeHyphens}
                   </span>
                 </span>
                 <input
@@ -220,7 +221,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
                 />
               </label>
               <span className="block text-xs text-base-content/60 mt-0.5">
-                Satır sonuna sığmayan ve hece çizgisiyle ayrılan kelimeleri otomatik birleştirir (Örn: kamp- larında | kamplarında).
+                {t.export.mergeHyphensHint}
               </span>
             </div>
           )}
@@ -231,7 +232,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
               className="btn btn-ghost"
               disabled={isLoading}
             >
-              İptal
+              {t.cancel}
             </button>
             <button
               onClick={handleExport}
@@ -244,14 +245,14 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
                 <Download className="w-4 h-4 mr-2" />
               )}
               {isLoading
-                ? "Hazırlanıyor..."
-                : `İndir (${range[1] - range[0] + 1} Sayfa)`}
+                ? t.export.preparing
+                : t.export.download(range[1] - range[0] + 1)}
             </button>
           </div>
         </div>
       </div>
       <form method="dialog" className="modal-backdrop">
-        <button onClick={onClose}>close</button>
+        <button onClick={onClose}>{t.close}</button>
       </form>
     </div>
   );
