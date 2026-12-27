@@ -4,6 +4,9 @@ venv/
 # AMD ROCm GPU ortamı (Python 3.12, bkz. requirements-rocm.txt)
 venv-gpu/
 .pytest_cache/
+# PyInstaller çıktısı (restora-api.spec)
+build/
+dist/
 # Veritabanı yedekleri
 *.db.bak
 *.db-wal

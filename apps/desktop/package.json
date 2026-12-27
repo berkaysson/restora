@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "scripts": {
+    "build:api": "cd ../../backend && venv\\Scripts\\python.exe -m PyInstaller --noconfirm restora-api.spec",
     "dev": "tauri dev",
     "build": "tauri build"
   },

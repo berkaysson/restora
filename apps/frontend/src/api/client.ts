@@ -1,4 +1,5 @@
 import axios from "axios";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import type {
   AxiosInstance,
   AxiosResponse,
@@ -9,9 +10,10 @@ import type {
 /**
  * Backend'in kök adresi. Uygulamada yalnızca burada okunur; bileşenler ve
  * hook'lar adres üretmez, `services/` katmanını kullanır.
- * (Aşama 3'te Tauri, adresi açılışta bir komutla verecek; değişecek tek yer burası.)
+ * Masaüstü uygulamasında portu backend seçer; adres açılışta
+ * `connectToDesktopBackend` ile gelir.
  */
-const BASE_URL: string = import.meta.env.VITE_API_URL || "http://localhost:8000";
+let BASE_URL: string = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 /** Backend'e göre bir WebSocket adresi üretir (http→ws, https→wss). */
 export const toWebSocketUrl = (path: string): string =>
@@ -31,6 +33,18 @@ const apiClient: AxiosInstance = axios.create({
   },
   timeout: 60000, // 60 seconds timeout
 });
+
+/** Arayüz Tauri penceresinde mi çalışıyor? */
+export const isDesktop = isTauri;
+
+/**
+ * Tauri'nin başlattığı backend hazır olunca adresini kullanmaya başlar.
+ * Uygulama çizilmeden önce beklenmelidir. Backend açılamazsa hata fırlatır.
+ */
+export const connectToDesktopBackend = async (): Promise<void> => {
+  BASE_URL = await invoke<string>("backend_url");
+  apiClient.defaults.baseURL = BASE_URL;
+};
 
 /**
  * Request Interceptor

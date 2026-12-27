@@ -16,9 +16,9 @@ app.add_middleware(
 )
 
 
-# Resimleri frontend'e sunmak için statik yol
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
+# Resimleri frontend'e sunmak için statik yol. Veritabanı ve LocalFileStorage gibi
+# çalışma klasörüne göre; paketlenmiş exe'de kod ile veri ayrı klasörlerdedir.
+UPLOAD_DIR = os.path.abspath("uploads")
 
 if not os.path.exists(UPLOAD_DIR):
     os.makedirs(UPLOAD_DIR)

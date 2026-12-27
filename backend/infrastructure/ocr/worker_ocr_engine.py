@@ -54,6 +54,9 @@ DEFAULT_WORKER_DIR = Path(__file__).resolve().parents[3] / "workers" / "surya"
 #: Interpreter for the worker; it needs Surya and torch (see workers/surya/README.md).
 PYTHON_ENV = "RESTORA_OCR_WORKER_PYTHON"
 
+#: Folder that holds the restora_surya package; the packaged backend is outside the repo.
+DIR_ENV = "RESTORA_OCR_WORKER_DIR"
+
 class WorkerCrashed(OCREngineException):
     """The worker process went away (or could not be started)."""
 
@@ -267,8 +270,9 @@ class WorkerOcrEngine(IOCREngine):
         Args:
             logger: Receives the worker's log records and lifecycle messages.
             command, cwd: How to start the worker. Default:
-                ``<python> -m restora_surya`` in ``workers/surya``, where
-                ``<python>`` is ``RESTORA_OCR_WORKER_PYTHON`` or this interpreter.
+                ``<python> -m restora_surya`` in ``RESTORA_OCR_WORKER_DIR`` or
+                ``workers/surya``, where ``<python>`` is
+                ``RESTORA_OCR_WORKER_PYTHON`` or this interpreter.
             env: Worker environment; default the backend's.
             health_interval, health_timeout: Hang detection, in seconds.
                 A first page of a new shape can keep the GPU busy for a long
@@ -279,7 +283,7 @@ class WorkerOcrEngine(IOCREngine):
         self._logger = logger
         python = os.environ.get(PYTHON_ENV) or sys.executable
         self._command = list(command) if command else [python, "-m", "restora_surya"]
-        self._cwd = Path(cwd) if cwd else DEFAULT_WORKER_DIR
+        self._cwd = Path(cwd or os.environ.get(DIR_ENV) or DEFAULT_WORKER_DIR)
         self._env = dict(env if env is not None else os.environ)
         # Worker output is UTF-8 whatever the Windows code page is.
         self._env.setdefault("PYTHONIOENCODING", "utf-8")

@@ -8,3 +8,7 @@ pypdfium2
 pillow
 psutil
 python-multipart
+# restora-api.exe (bkz. restora-api.spec)
+pyinstaller
+uvicorn
+websockets
