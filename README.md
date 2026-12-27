@@ -92,7 +92,7 @@ The frontend provides a user interface to upload pages and view OCR results.
 1.  Navigate to the frontend directory:
 
     ```bash
-    cd frontend
+    cd apps/frontend
     ```
 
 2.  Install dependencies:
@@ -120,7 +120,7 @@ restora/
 │   ├── restora.db          # SQLite database file (auto-generated)
 │   └── uploads/            # Directory for storing uploaded images
 │
-└── frontend/
+└── apps/frontend/
     ├── src/
     │   ├── App.tsx         # Main application component
     │   ├── assets/         # Static assets

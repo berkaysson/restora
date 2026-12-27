@@ -36,7 +36,7 @@ This is the frontend for **Restora**, an AI-powered project for digitizing, rest
 
     ```bash
     git clone https://github.com/your-repo/restora.git
-    cd restora/frontend
+    cd restora/apps/frontend
     ```
 
 2.  **Install dependencies**:

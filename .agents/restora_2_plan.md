@@ -150,7 +150,8 @@ Hedef maddeler:
 **Amaç:** Kullanıcıya `RestoraSetup.exe` vermek. Backend henüz Python.
 
 - [x] **E10** (öne alındı, `fe3497f` + sonraki commit): ayrı bir `transport` modülü yerine mevcut katmanlar kullanıldı (kullanıcı kararı: "api ve services yeter"). `BASE_URL` yalnızca `api/client.ts`'te okunuyor (`toWebSocketUrl`, `toAssetUrl`); WebSocket'ler `RealtimeService`, resim adresleri `DocumentsQueryService.pageImageUrl`, iptal `OcrActionService.cancelDocument`. Kullanılmayan `LEGACY` adresleri ve `DocumentService` silindi. Tauri'de değişecek tek yer `api/client.ts`.
-- [ ] Monorepo düzeni: `frontend/` → `apps/frontend/`; `apps/desktop/` (Tauri 2, `src-tauri`).
+- [x] **3.1a** Monorepo düzeni: `frontend/` → `apps/frontend/` (yalnızca taşıma, kod değişikliği yok).
+- [ ] **3.1b** `apps/desktop/` (Tauri 2, `src-tauri`) iskeleti.
 - [ ] FastAPI backend PyInstaller ile `restora-api.exe` olur ve Tauri **sidecar** olarak çalışır. Port dinamik seçilir, frontend'e Tauri komutuyla iletilir.
 - [ ] Surya worker ayrı bir sidecar olur (`surya-worker.exe`). Backend onu Tauri'nin verdiği yoldan başlatır.
 - [ ] Açılışta kısa bir GPU ısınma koşusu: ROCm yeni şekilleri ilk kez görünce derliyor; ısınmamış ilk belge ~%70 yavaş (bkz. `PROGRESS.md` 10b).
