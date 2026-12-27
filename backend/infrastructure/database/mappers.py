@@ -1,10 +1,15 @@
 import json
 from sqlite3 import Row
-from datetime import datetime
+from datetime import datetime, timezone
 from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.value_objects.document_status import DocumentStatus
 from domain.value_objects.ocr_result import OCRResult, LayoutData
+
+def _utc(timestamp: str) -> datetime:
+    """SQLite'ın CURRENT_TIMESTAMP değeri: UTC, ama saat dilimi yazmaz."""
+    return datetime.fromisoformat(timestamp).replace(tzinfo=timezone.utc)
+
 
 class DatabaseMapper:
     """Veritabanı satırları ile Domain Entity'leri arasında dönüşüm sağlar."""
@@ -50,16 +55,6 @@ class DatabaseMapper:
         if pages_rows:
             pages = [DatabaseMapper.to_page_entity(p_row) for p_row in pages_rows]
 
-        # SQLite timestamp format conversion (optional, depends on how it's stored)
-        # Assuming standard TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        created_at = row["created_at"]
-        if isinstance(created_at, str):
-            try:
-                # Handle standard SQLite format 'YYYY-MM-DD HH:MM:SS'
-                created_at = datetime.strptime(created_at, "%Y-%m-%d %H:%M:%S")
-            except ValueError:
-                created_at = datetime.now()
-
         return Document(
             id=row["id"],
             filename=row["filename"],
@@ -68,6 +63,6 @@ class DatabaseMapper:
             status=DocumentStatus(row["status"]),
             processed_pages=row["processed_pages"] or 0,
             pages=pages,
-            created_at=created_at,
-            updated_at=datetime.now() # Simplified for now
+            created_at=_utc(row["created_at"]),
+            updated_at=_utc(row["updated_at"]),
         )

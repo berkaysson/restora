@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -237,3 +238,13 @@ def test_count_finished_pages_counts_completed_and_failed(repo):
 
     assert repo.count_finished_pages("a") == (2, 1)
     assert repo.count_finished_pages("yok") == (0, 0)
+
+
+def test_timestamps_are_read_as_utc(repo):
+    """The UI turns them into local time, which needs the time zone."""
+    repo.save(_document())
+    document = repo.get_by_id("job-1")
+    now = datetime.now(timezone.utc)
+    for timestamp in (document.created_at, document.updated_at):
+        assert timestamp.utcoffset() == timedelta(0)
+        assert abs(now - timestamp) < timedelta(minutes=1)
