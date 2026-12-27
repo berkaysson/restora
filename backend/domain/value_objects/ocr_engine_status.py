@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal, Optional
 
-OcrEngineState = Literal["starting", "ready", "stopped"]
+OcrEngineState = Literal["downloading", "starting", "ready", "stopped"]
 
 
 @dataclass(frozen=True)
@@ -11,6 +11,10 @@ class OcrEngineStatus:
     state: OcrEngineState
     #: As in OcrCapabilities.device; None unless ready.
     device: Optional[str] = None
+    #: While downloading: what (the OCR program itself or its models)...
+    download: Optional[Literal["engine", "models"]] = None
+    #: ...and how much of it is there, in whole percent.
+    progress: Optional[int] = None
 
     @property
     def accelerator(self) -> Optional[Literal["cpu", "gpu"]]:

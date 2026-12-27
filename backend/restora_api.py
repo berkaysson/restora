@@ -12,6 +12,9 @@ import sys
 def main() -> None:
     parser = argparse.ArgumentParser(prog="restora-api")
     parser.add_argument("--data-dir", required=True, help="folder of restora.db and uploads/")
+    parser.add_argument(
+        "--local-dir", help="folder for the downloaded OCR worker and its models"
+    )
     parser.add_argument("--port", type=int, default=0, help="0 (default) takes a free port")
     args = parser.parse_args()
 
@@ -23,6 +26,10 @@ def main() -> None:
     # The database and uploads/ are relative to the working directory.
     os.makedirs(args.data_dir, exist_ok=True)
     os.chdir(args.data_dir)
+    if args.local_dir:
+        os.environ["RESTORA_LOCAL_DIR"] = args.local_dir
+        # Read by Surya in the worker.
+        os.environ.setdefault("MODEL_CACHE_DIR", os.path.join(args.local_dir, "models"))
 
     from main import app
     from server import run_sidecar

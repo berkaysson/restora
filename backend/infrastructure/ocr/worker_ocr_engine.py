@@ -38,13 +38,14 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Optional, Sequence, Tuple
 
 from domain.interfaces import ILogger, IOCREngine
 from domain.value_objects.ocr_capabilities import OcrCapabilities
 from domain.value_objects.ocr_engine_status import OcrEngineStatus
 from domain.value_objects.ocr_result import LayoutData, OCRResult, average_line_confidence
 from infrastructure.exceptions import OCREngineException
+from infrastructure.ocr.worker_package import WorkerInstaller
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +57,10 @@ PYTHON_ENV = "RESTORA_OCR_WORKER_PYTHON"
 
 #: Packaged worker (surya-worker.exe) to run instead of the Python package.
 EXE_ENV = "RESTORA_OCR_WORKER_EXE"
+
+#: Seconds between looks at the model download while the worker starts.
+DOWNLOAD_POLL_INTERVAL = 1.0
+
 
 class WorkerCrashed(OCREngineException):
     """The worker process went away (or could not be started)."""
@@ -262,6 +267,7 @@ class WorkerOcrEngine(IOCREngine):
     def __init__(
         self,
         logger: Optional[ILogger] = None,
+        installer: Optional[WorkerInstaller] = None,
         command: Optional[Sequence[str]] = None,
         cwd: Optional[Path] = None,
         env: Optional[Dict[str, str]] = None,
@@ -273,6 +279,8 @@ class WorkerOcrEngine(IOCREngine):
         """
         Args:
             logger: Receives the worker's log records and lifecycle messages.
+            installer: Provides the packaged worker, downloading it if needed;
+                instead of ``command``.
             command, cwd: How to start the worker. Default: the packaged
                 worker ``RESTORA_OCR_WORKER_EXE`` if set, else
                 ``<python> -m restora_surya`` in ``workers/surya``, where
@@ -285,6 +293,7 @@ class WorkerOcrEngine(IOCREngine):
                 (the first included) within ``start_window`` seconds.
         """
         self._logger = logger
+        self._installer = installer
         exe = os.environ.get(EXE_ENV)
         python = os.environ.get(PYTHON_ENV) or sys.executable
         if command:
@@ -310,6 +319,8 @@ class WorkerOcrEngine(IOCREngine):
         self._monitor: Optional[asyncio.Task] = None
         self._stopping = False
         self._capabilities: Optional[OcrCapabilities] = None
+        #: What is being downloaded and how far it is, in percent.
+        self._download: Optional[Tuple[str, int]] = None
 
     # -- lifecycle -------------------------------------------------------------
 
@@ -331,6 +342,8 @@ class WorkerOcrEngine(IOCREngine):
 
     async def stop(self) -> None:
         self._stopping = True
+        if self._installer is not None:
+            self._installer.cancel()
         for task in (self._monitor, self._starting):
             if task is not None:
                 task.cancel()
@@ -374,6 +387,8 @@ class WorkerOcrEngine(IOCREngine):
             )
         self._starts.append(now)
 
+        if self._installer is not None:
+            await self._install()
         worker = WorkerProcess(
             self._command, self._cwd, self._env, self._forward_stderr, self._worker_exited
         )
@@ -382,7 +397,7 @@ class WorkerOcrEngine(IOCREngine):
         started = time.perf_counter()
         try:
             worker.start()
-            await worker.call("initialize")
+            await self._load_models(worker)
             capabilities = capabilities_from_worker(await worker.call("capabilities"))
         except BaseException as error:
             # No half-ready worker stays around (it would hold GPU memory).
@@ -400,6 +415,45 @@ class WorkerOcrEngine(IOCREngine):
             f"(pid {worker.pid}, {self.device or 'unknown device'}).",
             "system",
         )
+
+    async def _install(self) -> None:
+        """Get the packaged worker in place and use it."""
+        loop = asyncio.get_running_loop()
+
+        def on_progress(done: int, total: int) -> None:  # on the installing thread
+            loop.call_soon_threadsafe(self._set_download, "engine", done, total)
+
+        try:
+            exe = await asyncio.to_thread(self._installer.install, on_progress)
+        except OCREngineException as error:
+            await self._log(f"System Error: {error}", "system")
+            raise
+        finally:
+            self._download = None
+        self._command, self._cwd = [str(exe)], exe.parent
+
+    async def _load_models(self, worker: WorkerProcess) -> None:
+        """Run ``initialize``; meanwhile ask how far a download of the models is."""
+        loading = asyncio.ensure_future(worker.call("initialize"))
+        try:
+            while not (await asyncio.wait({loading}, timeout=DOWNLOAD_POLL_INTERVAL))[0]:
+                try:
+                    health = await worker.call("health", timeout=DOWNLOAD_POLL_INTERVAL)
+                except (asyncio.TimeoutError, WorkerError):
+                    continue  # importing torch keeps the worker busy
+                except WorkerCrashed:
+                    break  # initialize fails the same way
+                if download := health.get("model_download"):
+                    self._set_download("models", download["done"], download["total"])
+                else:
+                    self._download = None
+            await loading
+        finally:
+            loading.cancel()
+            self._download = None
+
+    def _set_download(self, what: str, done: int, total: int) -> None:
+        self._download = (what, 100 * done // max(total, 1))
 
     def _worker_exited(self, worker: WorkerProcess, code: Optional[int]) -> None:
         # A worker we killed after a failed start, or during shutdown, is expected to go.
@@ -445,6 +499,9 @@ class WorkerOcrEngine(IOCREngine):
         if self._ready and self._worker is not None and not self._worker.exited:
             return OcrEngineStatus("ready", self.device)
         if self._starting is not None:
+            if self._download is not None:
+                what, progress = self._download
+                return OcrEngineStatus("downloading", download=what, progress=progress)
             return OcrEngineStatus("starting")
         return OcrEngineStatus("stopped")
 

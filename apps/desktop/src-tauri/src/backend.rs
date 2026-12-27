@@ -1,7 +1,7 @@
 //! Runs `restora-api.exe` as a child process for as long as the app is open.
 
 use std::io::{BufRead, BufReader, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
@@ -13,6 +13,20 @@ const READY_PREFIX: &str = "RESTORA_API_READY port=";
 /// The backend finishes open requests (5 s) and stops the OCR worker (10 s).
 const STOP_TIMEOUT: Duration = Duration::from_secs(20);
 
+/// Where the backend keeps its files.
+pub struct Folders {
+    /// Documents: `restora.db` and `uploads`.
+    pub data: PathBuf,
+    pub ocr: Ocr,
+}
+
+pub enum Ocr {
+    /// Run this worker, with models from Surya's own cache.
+    Worker(PathBuf),
+    /// Download the worker for this machine and the models into this folder.
+    Download(PathBuf),
+}
+
 pub struct Backend {
     /// Set once: the address when the backend is ready, or why it never was.
     url: Arc<OnceLock<Result<String, String>>>,
@@ -21,9 +35,9 @@ pub struct Backend {
 
 impl Backend {
     /// Starts the backend. A failure is reported by [`Backend::wait_for_url`].
-    pub fn start(exe: &Path) -> Self {
+    pub fn start(exe: &Path, folders: &Folders) -> Self {
         let url = Arc::new(OnceLock::new());
-        let process = match spawn(exe) {
+        let process = match spawn(exe, folders) {
             Ok(mut child) => {
                 let stdout = child.stdout.take().expect("stdout is piped");
                 let stderr = child.stderr.take().expect("stderr is piped");
@@ -75,23 +89,14 @@ impl Backend {
     }
 }
 
-fn spawn(exe: &Path) -> std::io::Result<Child> {
-    // Until the OCR worker is downloaded on first start and the data folder has
-    // moved (phase 3), both come from the repository this was built in.
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .expect("src-tauri is three levels below the repository");
-    let backend = repo.join("backend");
-
+fn spawn(exe: &Path, folders: &Folders) -> std::io::Result<Child> {
     let mut command = Command::new(exe);
+    command.arg("--data-dir").arg(&folders.data);
+    match &folders.ocr {
+        Ocr::Worker(worker) => command.env("RESTORA_OCR_WORKER_EXE", worker),
+        Ocr::Download(folder) => command.arg("--local-dir").arg(folder),
+    };
     command
-        .arg("--data-dir")
-        .arg(&backend)
-        .env(
-            "RESTORA_OCR_WORKER_EXE",
-            repo.join(r"workers\surya\dist\surya-worker\surya-worker.exe"),
-        )
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

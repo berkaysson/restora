@@ -1,3 +1,7 @@
+import os
+from pathlib import Path
+from typing import Optional
+
 from fastapi import Depends
 from infrastructure.database.sqlite_document_repository import SqliteDocumentRepository
 from infrastructure.storage.local_file_storage import LocalFileStorage
@@ -5,7 +9,14 @@ from infrastructure.queue.async_processing_queue import AsyncProcessingQueue
 from infrastructure.notifications.websocket_notification_service import (
     WebSocketNotificationService,
 )
-from infrastructure.ocr.worker_ocr_engine import WorkerOcrEngine
+from infrastructure.ocr.worker_ocr_engine import EXE_ENV, WorkerOcrEngine
+from infrastructure.ocr.worker_package import (
+    URL_ENV,
+    WorkerInstaller,
+    choose_package,
+    installed_gpus,
+    read_package_list,
+)
 from infrastructure.logging.websocket_logger import WebSocketLogger
 from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
 from application.use_cases.upload_document import UploadDocumentUseCase
@@ -18,6 +29,9 @@ from application.use_cases.cancel_document import CancelDocumentUseCase
 from application.use_cases.get_ocr_engine_status import GetOcrEngineStatusUseCase
 from application.use_cases.ingest_external_log import IngestExternalLogUseCase
 from application.use_cases.recover_unfinished_pages import RecoverUnfinishedPagesUseCase
+
+#: Folder for downloaded programs and models; set by the desktop app only.
+LOCAL_DIR_ENV = "RESTORA_LOCAL_DIR"
 
 # Singletons
 _repository_instance = None
@@ -53,8 +67,18 @@ def get_ocr_engine() -> WorkerOcrEngine:
     """OCR runs in the Surya worker process; main.py starts and stops it."""
     global _ocr_engine_instance
     if _ocr_engine_instance is None:
-        _ocr_engine_instance = WorkerOcrEngine(logger=get_logger())
+        _ocr_engine_instance = WorkerOcrEngine(logger=get_logger(), installer=_worker_installer())
     return _ocr_engine_instance
+
+
+def _worker_installer() -> Optional[WorkerInstaller]:
+    """The desktop app downloads its OCR worker; development runs the one it has."""
+    local_dir = os.environ.get(LOCAL_DIR_ENV)
+    if not local_dir or os.environ.get(EXE_ENV):
+        return None
+    url, packages = read_package_list()
+    package = choose_package(packages, installed_gpus())
+    return WorkerInstaller(Path(local_dir) / "worker", os.environ.get(URL_ENV) or url, package)
 
 
 def get_logger() -> WebSocketLogger:

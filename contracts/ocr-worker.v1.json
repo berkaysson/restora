@@ -207,7 +207,16 @@
       "properties": {
         "status": { "const": "ok" },
         "models_loaded": { "type": "boolean" },
-        "requests_in_flight": { "type": "integer", "minimum": 0 }
+        "requests_in_flight": { "type": "integer", "minimum": 0 },
+        "model_download": {
+          "description": "Only while initialize downloads the model weights: bytes.",
+          "type": "object",
+          "required": ["done", "total"],
+          "properties": {
+            "done": { "type": "integer", "minimum": 0 },
+            "total": { "type": "integer", "minimum": 0 }
+          }
+        }
       },
       "additionalProperties": true
     },

@@ -1,6 +1,7 @@
 import { FileList } from "./FileList";
 import { Header } from "./header/Header";
 import { LoadingOverlay } from "./ui/LoadingOverlay";
+import { OcrDownloadNotice } from "./ui/OcrDownloadNotice";
 import { ImagePreview } from "./preview/ImagePreview";
 import { TextEditor } from "./editor/TextEditor";
 import { LogPanel } from "./logs/LogPanel";
@@ -101,6 +102,8 @@ export const MainLayout = () => {
           <TextEditor />
         </div>
       </div>
+
+      <OcrDownloadNotice />
 
       <LogPanel
         onOpenOverlay={() => setIsOverlayOpen(true)}

@@ -1,0 +1,21 @@
+{
+  "url": "https://github.com/berkaysson/restora/releases/download/ocr-worker-v1",
+  "packages": [
+    {
+      "id": "surya-cpu-8ba7fbe7",
+      "gpus": [],
+      "size": 217617408,
+      "installed_size": 682662690,
+      "sha256": "8ba7fbe7ef52f589e97cddde18efceb189fca51f18536a603467bdaf69217fbe"
+    },
+    {
+      "id": "surya-rocm-gfx1200-44716b5c",
+      "gpus": [
+        "1002:7590"
+      ],
+      "size": 950980461,
+      "installed_size": 2580866168,
+      "sha256": "44716b5c53b20bb6ebf3988ec7fa9617d00b01c1084506f0ec75d34008673d5e"
+    }
+  ]
+}

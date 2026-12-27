@@ -12,7 +12,8 @@ depends on its file name:
     anything else succeeds at once: text = the path the worker got
 
 "Once" is remembered in a marker file (FAKE_OCR_MARKER), so it survives the
-restart. FAKE_OCR_INIT_FAIL=1 makes initialize fail; FAKE_OCR_MAX_BATCH sets
+restart. FAKE_OCR_INIT_FAIL=1 makes initialize fail; FAKE_OCR_DOWNLOAD=1
+makes it report a model download for a moment first; FAKE_OCR_MAX_BATCH sets
 the batch limit capabilities reports (default 1).
 """
 
@@ -30,10 +31,15 @@ from restora_surya.server import serve  # noqa: E402
 
 log = logging.getLogger("restora_surya.ocr")
 _loaded = False
+models = SimpleNamespace(models_loaded=lambda: _loaded, download_progress=None)
 
 
 def load_models() -> bool:
     global _loaded
+    if os.environ.get("FAKE_OCR_DOWNLOAD") == "1":
+        models.download_progress = (1_000, 4_000)
+        time.sleep(0.5)
+        models.download_progress = None
     _loaded = os.environ.get("FAKE_OCR_INIT_FAIL") != "1"
     return _loaded
 
@@ -77,7 +83,7 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    models = SimpleNamespace(load_models=load_models, models_loaded=lambda: _loaded)
+    models.load_models = load_models
     ocr = SimpleNamespace(OCR_BATCH_SIZE=int(os.environ.get("FAKE_OCR_MAX_BATCH", "1")), run_ocr=run_ocr)
     code = asyncio.run(
         serve(protocol_in, protocol_out, models=models, ocr=ocr, device=lambda: "fake")

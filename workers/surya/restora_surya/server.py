@@ -215,7 +215,9 @@ class WorkerServer:
         return {"image": path, "text": text, "layout": layout}
 
     async def health(self, params: dict) -> dict:
+        download = getattr(self._models, "download_progress", None)
         return {
+            **({"model_download": {"done": download[0], "total": download[1]}} if download else {}),
             "status": "ok",
             "models_loaded": self._models.models_loaded(),
             # This health request is one of the tasks; do not count it.

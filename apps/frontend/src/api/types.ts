@@ -44,9 +44,12 @@ export interface DocumentDTO {
   updated_at: string;
 }
 
-/** What the OCR engine runs on; device fields are null unless it is ready */
+/** State of the OCR engine; device fields are null unless it is ready */
 export interface OcrEngineStatusDTO {
-  state: "starting" | "ready" | "stopped";
+  state: "downloading" | "starting" | "ready" | "stopped";
+  /** While downloading: the OCR program or its models, and whole percent done */
+  download: "engine" | "models" | null;
+  progress: number | null;
   accelerator: "cpu" | "gpu" | null;
   device_name: string | null;
 }

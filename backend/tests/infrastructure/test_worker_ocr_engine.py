@@ -4,17 +4,21 @@ loop with a fake OCR (fake_ocr_worker.py). No torch or GPU needed."""
 import asyncio
 import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
 from infrastructure.exceptions import OCREngineException
 from domain.value_objects.ocr_capabilities import OcrCapabilities
+from domain.value_objects.ocr_engine_status import OcrEngineStatus
+from infrastructure.ocr import worker_ocr_engine
 from infrastructure.ocr.worker_ocr_engine import (
     WorkerOcrEngine,
     capabilities_from_worker,
     page_from_worker,
 )
+from infrastructure.ocr.worker_package import PackageError
 from tests.fakes import FakeLogger
 
 FAKE_WORKER = Path(__file__).with_name("fake_ocr_worker.py")
@@ -27,12 +31,14 @@ def logger():
 
 @pytest.fixture
 def make_engine(tmp_path, logger):
-    def make(init_fail=False, max_batch=1, **options):
+    def make(init_fail=False, download=False, max_batch=1, **options):
         env = dict(
             os.environ, FAKE_OCR_MARKER=str(tmp_path / "marker"), FAKE_OCR_MAX_BATCH=str(max_batch)
         )
         if init_fail:
             env["FAKE_OCR_INIT_FAIL"] = "1"
+        if download:
+            env["FAKE_OCR_DOWNLOAD"] = "1"
         return WorkerOcrEngine(
             logger=logger, command=[sys.executable, str(FAKE_WORKER)], env=env, **options
         )
@@ -310,3 +316,60 @@ def test_capabilities_from_worker_keeps_languages_as_a_tuple():
     )
     assert capabilities.languages == ("tr", "en")
     assert capabilities.pages_in_flight == 4
+
+
+def _statuses_during_start(engine):
+    """Every different status the engine has until ``start`` is over, and its result."""
+
+    async def main():
+        seen = []
+        start = asyncio.ensure_future(engine.start())
+        while not start.done():
+            status = engine.status()
+            if not seen or seen[-1] != status:
+                seen.append(status)
+            await asyncio.sleep(0.01)
+        await engine.stop()
+        return seen, start.result()
+
+    return asyncio.run(main())
+
+
+def test_status_shows_the_model_download(make_engine, monkeypatch):
+    monkeypatch.setattr(worker_ocr_engine, "DOWNLOAD_POLL_INTERVAL", 0.05)
+    seen, started = _statuses_during_start(make_engine(download=True))
+    assert started
+    assert OcrEngineStatus("downloading", download="models", progress=25) in seen
+    assert seen[-1].state == "starting"  # loading after the download
+
+
+def test_the_worker_is_installed_first(make_engine, tmp_path):
+    exe = tmp_path / "surya-worker.exe"
+
+    class Installer:
+        def install(self, on_progress):
+            on_progress(1, 2)
+            time.sleep(0.1)
+            return exe
+
+        def cancel(self):
+            pass
+
+    engine = make_engine(installer=Installer())
+    seen, started = _statuses_during_start(engine)
+    assert not started  # there is no such exe, so it was the installed one that was run
+    assert engine._command == [str(exe)]
+    assert OcrEngineStatus("downloading", download="engine", progress=50) in seen
+
+
+def test_a_failed_install_is_reported(make_engine, logger):
+    class Installer:
+        def install(self, on_progress):
+            raise PackageError("no connection")
+
+        def cancel(self):
+            pass
+
+    _, started = _statuses_during_start(make_engine(installer=Installer()))
+    assert not started
+    assert any("no connection" in message for message in messages(logger))

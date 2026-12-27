@@ -28,6 +28,7 @@ def test_only_changes_are_sent(monkeypatch):
     monkeypatch.setattr(engine_status, "CHECK_INTERVAL", 0)
     statuses = iter(
         [
+            OcrEngineStatus("downloading", download="models", progress=40),
             OcrEngineStatus("starting"),
             OcrEngineStatus("starting"),
             OcrEngineStatus("ready", "cuda: Test GPU"),
@@ -50,8 +51,10 @@ def test_only_changes_are_sent(monkeypatch):
     with pytest.raises(ConnectionError):
         asyncio.run(engine_status._send_changes(socket, GetOcrEngineStatusUseCase(engine)))
 
+    nothing = {"accelerator": None, "device_name": None, "download": None, "progress": None}
     assert socket.sent == [
-        {"state": "starting", "accelerator": None, "device_name": None},
-        {"state": "ready", "accelerator": "gpu", "device_name": "Test GPU"},
-        {"state": "stopped", "accelerator": None, "device_name": None},
+        {**nothing, "state": "downloading", "download": "models", "progress": 40},
+        {**nothing, "state": "starting"},
+        {**nothing, "state": "ready", "accelerator": "gpu", "device_name": "Test GPU"},
+        {**nothing, "state": "stopped"},
     ]

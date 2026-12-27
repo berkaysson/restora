@@ -3,6 +3,8 @@ __pycache__/
 venv/
 # AMD ROCm GPU ortamı (Python 3.12, bkz. requirements-rocm.txt)
 venv-gpu/
+# İşlemci (CPU) worker paketinin ortamı (bkz. workers/surya/README.md)
+venv-cpu/
 .pytest_cache/
 # PyInstaller çıktısı (restora-api.spec)
 build/

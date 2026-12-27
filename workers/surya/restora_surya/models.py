@@ -19,7 +19,16 @@ Note:
     GPU is preferred if available; falls back to CPU otherwise.
 """
 
+import logging
+from typing import Optional, Tuple
+
+from .download import download_models
 from .gpu_env import configure_gpu_env
+
+log = logging.getLogger(__name__)
+
+#: (bytes done, bytes in total) while the models are being downloaded
+download_progress: Optional[Tuple[int, int]] = None
 
 #: Global instance of FoundationPredictor for shared feature extraction
 foundation_predictor = None
@@ -54,13 +63,14 @@ def load_models() -> bool:
 
     Returns:
         True if the models are ready, False if Surya is missing or loading
-        failed (the error is printed, as before).
+        failed (the error is logged).
 
     Note:
-        First-time execution will download model weights (~2GB).
-        This may take several minutes depending on connection speed.
+        First-time execution will download model weights (~3 GB);
+        ``download_progress`` tells how far it is.
     """
     global foundation_predictor, rec_predictor, det_predictor, layout_predictor
+    global download_progress
     if models_loaded():
         return True
 
@@ -73,13 +83,34 @@ def load_models() -> bool:
         from surya.detection import DetectionPredictor
         from surya.layout import LayoutPredictor
         from surya.settings import settings
-    except ImportError:
-        print("CRITICAL ERROR: 'surya-ocr' library is outdated or missing modules.")
-        print("Please run: pip install -r requirements.txt (surya-ocr==0.17.1)")
+    except ImportError as e:
+        log.error(f"Surya could not be imported ({e}); install requirements.txt")
         return False
 
+    def on_progress(done: int, total: int) -> None:
+        global download_progress
+        download_progress = (done, total)
+
     try:
-        print("Loading Surya models...")
+        download_models(
+            (
+                settings.FOUNDATION_MODEL_CHECKPOINT,
+                settings.RECOGNITION_MODEL_CHECKPOINT,
+                settings.DETECTOR_MODEL_CHECKPOINT,
+                settings.LAYOUT_MODEL_CHECKPOINT,
+            ),
+            settings.MODEL_CACHE_DIR,
+            settings.S3_BASE_URL,
+            on_progress,
+        )
+    except Exception as e:
+        log.error(f"OCR models could not be downloaded: {e}")
+        return False
+    finally:
+        download_progress = None
+
+    try:
+        log.info("Loading Surya models...")
         foundation_predictor = FoundationPredictor()
         rec_predictor = RecognitionPredictor(foundation_predictor)
         det_predictor = DetectionPredictor()
@@ -89,8 +120,8 @@ def load_models() -> bool:
             FoundationPredictor(checkpoint=settings.LAYOUT_MODEL_CHECKPOINT)
         )
 
-        print("Surya models loaded successfully.")
+        log.info("Surya models loaded successfully.")
         return True
     except Exception as e:
-        print(f"Model loading error (GPU/CPU issue): {e}")
+        log.error(f"Model loading error (GPU/CPU issue): {e}")
         return False
