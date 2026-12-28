@@ -105,6 +105,25 @@ const en = {
     saveFailedHint: "The changes could not be saved. Restora keeps trying; do not close it yet.",
   },
 
+  cleanup: {
+    open: "Quick cleanup",
+    openTitle: "Delete lines that are probably noise",
+    title: "Quick cleanup",
+    unlabelled: "Lines without a label",
+    unlabelledHint: "Text that layout analysis could not assign to any part of the page.",
+    lowConfidence: "Lines read with low confidence",
+    below: (percent: number) => `Below ${percent}%`,
+    found: (count: number) =>
+      count === 0
+        ? "No lines match these settings."
+        : `${count} ${count === 1 ? "line" : "lines"} will be deleted:`,
+    lineInfo: (page: number, percent: number) => `p. ${page} · ${percent}%`,
+    more: (count: number) => `and ${count} more`,
+    correctedKept: "Lines you have corrected are never deleted.",
+    clean: (count: number) => `Delete lines (${count})`,
+    undo: (count: number) => `Undo last cleanup (${count})`,
+  },
+
   export: {
     title: "Download as PDF",
     format: "Export format",
@@ -297,6 +316,23 @@ const tr: Messages = {
     saving: "Kaydediliyor...",
     saveFailed: "Değişiklikler kaydedilmedi",
     saveFailedHint: "Değişiklikler kaydedilemedi. Restora denemeye devam ediyor; henüz kapatmayın.",
+  },
+
+  cleanup: {
+    open: "Hızlı temizlik",
+    openTitle: "Büyük olasılıkla gürültü olan satırları siler",
+    title: "Hızlı Temizlik",
+    unlabelled: "Etiketi olmayan satırlar",
+    unlabelledHint: "Mizanpaj analizinin sayfanın hiçbir bölümüne yerleştiremediği metinler.",
+    lowConfidence: "Düşük güvenle okunan satırlar",
+    below: (percent) => `%${percent} altı`,
+    found: (count) =>
+      count === 0 ? "Bu ayarlara uyan satır yok." : `${count} satır silinecek:`,
+    lineInfo: (page, percent) => `s. ${page} · %${percent}`,
+    more: (count) => `ve ${count} satır daha`,
+    correctedKept: "Sizin düzelttiğiniz satırlar hiçbir zaman silinmez.",
+    clean: (count) => `Satırları sil (${count})`,
+    undo: (count) => `Son temizliği geri al (${count})`,
   },
 
   export: {

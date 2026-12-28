@@ -35,8 +35,8 @@
 - [x] Add new modes to show layout blocks and blocks.
 - [x] ***Extract the logic of calculating font size and text position from views-layers and create a reusable hook. Thus the export pdf hook can use it to produce same structure for each page.
 - [x] Lets show the reading order in LayoutBlocksView.
-- [ ] Add a quick-cleanup action to remove all layout blocks labeled "no label" from the page layout to speed up layout refinement.
-- [ ] Implement a threshold-based automated cleanup button to delete all detected text blocks below a user-defined OCR confidence score to reduce manual noise removal.
+- [x] Add a quick-cleanup action to remove all layout blocks labeled "no label" from the page layout to speed up layout refinement.
+- [x] Implement a threshold-based automated cleanup button to delete all detected text blocks below a user-defined OCR confidence score to reduce manual noise removal.
 - [x] Build a state persistence system to automatically save document settings and edits (including deleted blocks, text corrections, and hidden/removed layers) across sessions.
 
 ## Export & Read-Aloud Features

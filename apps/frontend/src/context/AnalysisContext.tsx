@@ -22,10 +22,12 @@ import type { PageData } from "../types";
 import type { DocumentEditsDTO, PageEditsDTO } from "../api/types";
 import { EditsService } from "../services/edits.service";
 import { useLayout } from "./LayoutContext";
+import type { CleanupLine } from "../utils/cleanup";
 import { stripHtmlTags } from "../utils/textUtils";
 import {
   NO_EDITS,
   applyPageEdits,
+  changeDeletedLines,
   changePageEdits,
   getPageEdits,
 } from "../utils/documentEdits";
@@ -60,6 +62,14 @@ interface AnalysisContextType {
   updateTextLine: (index: number, newText: string) => void;
   /** Delete a text line completely */
   deleteTextLine: (index: number) => void;
+  /** The user's edits; what is shown is the OCR result with these applied */
+  edits: DocumentEditsDTO;
+  /** Delete the lines a cleanup found, on any page */
+  deleteLines: (lines: CleanupLine[]) => void;
+  /** How many lines of the last cleanup are still deleted */
+  cleanedLineCount: number;
+  /** Bring back the lines the last cleanup deleted */
+  undoCleanup: () => void;
   /** How many lines of the current page are deleted */
   deletedLineCount: number;
   /** Bring back the line of the current page that was deleted last */
@@ -118,6 +128,7 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [originalPages, setOriginalPages] = useState<PageData[]>([]);
   const [edits, setEdits] = useState<DocumentEditsDTO>(NO_EDITS);
+  const [lastCleanup, setLastCleanup] = useState<CleanupLine[]>([]);
   /** What the backend already has: the edits as they were loaded */
   const loadedEdits = useRef<DocumentEditsDTO>(NO_EDITS);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -142,6 +153,7 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
     loadedEdits.current = savedEdits;
     setOriginalPages(pages);
     setEdits(savedEdits);
+    setLastCleanup([]);
     setHighlightIndex(null);
     setHighlightedBlockIndex(null);
     setEditingIndex(null);
@@ -275,6 +287,28 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
     [changeCurrentPage],
   );
 
+  const deleteLines = useCallback((lines: CleanupLine[]) => {
+    setEdits((prev) => changeDeletedLines(prev, lines, true));
+    setLastCleanup(lines);
+    setEditingIndex(null);
+    setSelectedIndex(null);
+  }, []);
+
+  const undoCleanup = useCallback(() => {
+    setEdits((prev) => changeDeletedLines(prev, lastCleanup, false));
+    setLastCleanup([]);
+    setEditingIndex(null);
+    setSelectedIndex(null);
+  }, [lastCleanup]);
+
+  const cleanedLineCount = useMemo(
+    () =>
+      lastCleanup.filter((line) =>
+        getPageEdits(edits, line.pageNumber).deleted_lines.includes(line.sourceIndex),
+      ).length,
+    [lastCleanup, edits],
+  );
+
   const averageConfidence = useMemo(() => {
     if (!data?.layout?.text_lines || data.layout.text_lines.length === 0) {
       return 0;
@@ -301,6 +335,10 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
       setEditingIndex,
       updateTextLine,
       deleteTextLine,
+      edits,
+      deleteLines,
+      cleanedLineCount,
+      undoCleanup,
       deletedLineCount,
       restoreLastDeletedLine,
       isPageEdited,
@@ -327,6 +365,10 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
       editingIndex,
       updateTextLine,
       deleteTextLine,
+      edits,
+      deleteLines,
+      cleanedLineCount,
+      undoCleanup,
       deletedLineCount,
       restoreLastDeletedLine,
       isPageEdited,

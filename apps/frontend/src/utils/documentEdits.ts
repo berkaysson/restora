@@ -33,6 +33,26 @@ export const changePageEdits = (
   return { ...edits, pages };
 };
 
+/** Marks lines of any pages as deleted, or brings them back. */
+export const changeDeletedLines = (
+  edits: DocumentEditsDTO,
+  lines: { pageNumber: number; sourceIndex: number }[],
+  deleted: boolean,
+): DocumentEditsDTO => {
+  const byPage = new Map<number, number[]>();
+  for (const { pageNumber, sourceIndex } of lines) {
+    byPage.set(pageNumber, [...(byPage.get(pageNumber) ?? []), sourceIndex]);
+  }
+  return [...byPage].reduce((next, [pageNumber, indexes]) => {
+    const others = getPageEdits(next, pageNumber).deleted_lines.filter(
+      (index) => !indexes.includes(index),
+    );
+    return changePageEdits(next, pageNumber, {
+      deleted_lines: deleted ? [...others, ...indexes] : others,
+    });
+  }, edits);
+};
+
 /** Last result per original page, so that a page only changes when its lines do. */
 const editedPages = new WeakMap<
   PageData,
