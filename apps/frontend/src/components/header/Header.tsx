@@ -18,7 +18,7 @@ interface HeaderProps {
   loading: boolean;
   data: PageData | null;
   onOpenFileList: () => void;
-  onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onSelectFile: (file: File) => void;
   onClear: () => void;
 }
 
@@ -26,7 +26,7 @@ export const Header: React.FC<HeaderProps> = ({
   loading,
   data,
   onOpenFileList,
-  onUpload,
+  onSelectFile,
   onClear,
 }) => {
   const { setCurrentPage, isHeaderCompact, setIsHeaderCompact } = useLayout();
@@ -37,6 +37,12 @@ export const Header: React.FC<HeaderProps> = ({
     setCurrentPage(1);
     setSelectedIndex(null);
     onClear();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // Reset input value to allow selecting same file again
+    if (file) onSelectFile(file);
   };
 
   const [theme, setTheme] = useState(
@@ -124,7 +130,7 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
               <input
                 type="file"
-                onChange={onUpload}
+                onChange={handleFileChange}
                 className="hidden"
                 accept="image/*,.pdf"
                 disabled={loading}

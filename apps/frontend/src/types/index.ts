@@ -160,6 +160,12 @@ export interface PageData {
   page_number?: number;
 }
 
+/** What the user chose before OCR starts. */
+export interface PreOcrSettings {
+  /** Pages to process, e.g. `1-5,7,10-*`; all pages when left out */
+  pages?: string;
+}
+
 /**
  * Metadata for a previously uploaded and processed document.
  * Used in the file gallery/history view.

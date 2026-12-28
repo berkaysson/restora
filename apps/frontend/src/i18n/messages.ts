@@ -45,6 +45,38 @@ const en = {
     deleteSelectedFailed: "The selected files could not be deleted.",
   },
 
+  /** Settings asked before a file is uploaded. */
+  preOcr: {
+    title: "Pre-OCR settings",
+    reading: "Reading the file...",
+    unreadable:
+      "This file could not be read. It may be damaged, password-protected or of an unsupported type (PDF, PNG and JPG work).",
+    unreachable: "The file could not be checked. Close this window and try again.",
+    singlePage: "This file has one page; there is nothing to select.",
+    pages: "Pages to process",
+    allPages: "All pages",
+    somePages: "Specific pages",
+    typePages: "Type the pages you want to process.",
+    incomplete: "Continue with a page number, or * for the last page.",
+    emptyEntry: "There is nothing between two commas.",
+    invalid: (entry: string) => `"${entry}" is not a page or a page range.`,
+    outside: (entry: string, total: number) =>
+      `"${entry}" is outside the document, which has pages 1-${total}.`,
+    backwards: (entry: string) =>
+      `"${entry}" runs backwards; write the smaller page first.`,
+    summary: (count: number, total: number) =>
+      `${count} of ${total} pages will be processed`,
+    moreRanges: (count: number) => `and ${count} more`,
+    repeats: "Pages written more than once are processed once.",
+    helpTitle: "How to write it",
+    helpRange: "from page 1 to page 5",
+    helpPage: "only page 7",
+    helpToEnd: "from page 10 to the end",
+    helpCombine: "Separate them with commas: 1-5,7,10-*",
+    upload: (count: number) =>
+      `Upload (${count} ${count === 1 ? "page" : "pages"})`,
+  },
+
   navigation: {
     previousPage: "Previous page",
     nextPage: "Next page",
@@ -230,6 +262,34 @@ const tr: Messages = {
       `Seçili ${count} dosyayı silmek istediğinizden emin misiniz?`,
     deleteFailed: "Dosya silinemedi.",
     deleteSelectedFailed: "Seçili dosyalar silinemedi.",
+  },
+
+  preOcr: {
+    title: "OCR Öncesi Ayarlar",
+    reading: "Dosya okunuyor...",
+    unreadable:
+      "Bu dosya okunamadı. Bozuk, şifreli ya da desteklenmeyen bir türde olabilir (PDF, PNG ve JPG desteklenir).",
+    unreachable: "Dosya kontrol edilemedi. Bu pencereyi kapatıp yeniden deneyin.",
+    singlePage: "Bu dosya tek sayfa; sayfa seçmeye gerek yok.",
+    pages: "İşlenecek Sayfalar",
+    allPages: "Tüm sayfalar",
+    somePages: "Belirli sayfalar",
+    typePages: "İşlemek istediğiniz sayfaları yazın.",
+    incomplete: "Bir sayfa numarasıyla ya da son sayfa için * ile devam edin.",
+    emptyEntry: "İki virgülün arası boş.",
+    invalid: (entry) => `"${entry}" bir sayfa ya da sayfa aralığı değil.`,
+    outside: (entry, total) =>
+      `"${entry}" belgenin dışında; belgede 1-${total} arası sayfalar var.`,
+    backwards: (entry) => `"${entry}" ters yazılmış; önce küçük sayfayı yazın.`,
+    summary: (count, total) => `${total} sayfadan ${count} tanesi işlenecek`,
+    moreRanges: (count) => `ve ${count} aralık daha`,
+    repeats: "Birden fazla yazılan sayfalar bir kez işlenir.",
+    helpTitle: "Nasıl yazılır?",
+    helpRange: "1. sayfadan 5. sayfaya kadar",
+    helpPage: "yalnızca 7. sayfa",
+    helpToEnd: "10. sayfadan sona kadar",
+    helpCombine: "Birden fazlasını virgülle ayırın: 1-5,7,10-*",
+    upload: (count) => `Yükle (${count} sayfa)`,
   },
 
   navigation: {

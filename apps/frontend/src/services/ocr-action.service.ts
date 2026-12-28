@@ -1,7 +1,7 @@
 import type { AxiosRequestConfig, AxiosResponse } from "axios";
 import { BaseService } from "./base.service";
 import { ENDPOINTS } from "../api/endpoints";
-import type { DocumentDTO } from "../api/types";
+import type { DocumentDTO, DocumentInfoDTO } from "../api/types";
 
 /**
  * Service for handling OCR and document mutation operations
@@ -9,8 +9,28 @@ import type { DocumentDTO } from "../api/types";
  */
 export class OcrActionService extends BaseService {
   /**
+   * Read how many pages a file has; the backend stores nothing
+   * @param file The file the user picked
+   */
+  public static async inspectDocument(
+    file: File,
+    config?: AxiosRequestConfig,
+  ): Promise<AxiosResponse<DocumentInfoDTO>> {
+    const data = new FormData();
+    data.append("file", file);
+    return this.post<DocumentInfoDTO>(ENDPOINTS.OCR.INSPECT, data, {
+      timeout: 0, // as for uploadDocument
+      ...config,
+      headers: {
+        "Content-Type": "multipart/form-data",
+        ...config?.headers,
+      },
+    });
+  }
+
+  /**
    * Upload and process a document
-   * @param data FormData containing the file
+   * @param data FormData containing the file and, optionally, the pages to process
    */
   public static async uploadDocument(
     data: FormData,

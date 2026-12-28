@@ -10,6 +10,7 @@ import { useAnalysis } from "../context/AnalysisContext";
 import { useFileProcessing } from "../hooks/useFileProcessing";
 import { usePdfExport } from "../hooks/usePdfExport";
 import { PdfExportDialog } from "./modals/PdfExportDialog";
+import { PreOcrDialog } from "./modals/PreOcrDialog";
 import { PanelTopOpen } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../i18n";
@@ -36,6 +37,8 @@ export const MainLayout = () => {
   const { data, pageNumbers, clearAnalysis } = useAnalysis();
   const { handleUpload, handleOpenFile, cancelProcessing } = useFileProcessing();
   const { handleExportPdf } = usePdfExport();
+  /** Picked file whose settings are being asked; not uploaded yet */
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
 
   const handleOpenExportDialog = () => {
@@ -54,7 +57,7 @@ export const MainLayout = () => {
         loading={loading}
         data={data}
         onOpenFileList={() => setIsFileListOpen(true)}
-        onUpload={handleUpload}
+        onSelectFile={setPendingFile}
         onClear={clearAnalysis}
       />
 
@@ -113,6 +116,17 @@ export const MainLayout = () => {
         showExportButton={!!data && !loading}
         onExportPdf={handleOpenExportDialog}
       />
+
+      {pendingFile && (
+        <PreOcrDialog
+          file={pendingFile}
+          onClose={() => setPendingFile(null)}
+          onConfirm={(settings) => {
+            setPendingFile(null);
+            handleUpload(pendingFile, settings);
+          }}
+        />
+      )}
 
       {data && isExportDialogOpen && (
         <PdfExportDialog

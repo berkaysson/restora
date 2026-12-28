@@ -44,6 +44,11 @@ export interface DocumentDTO {
   updated_at: string;
 }
 
+/** What is known about a file before it is uploaded */
+export interface DocumentInfoDTO {
+  page_count: number;
+}
+
 /** State of the OCR engine; device fields are null unless it is ready */
 export interface OcrEngineStatusDTO {
   state: "downloading" | "starting" | "ready" | "stopped";
