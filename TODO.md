@@ -43,8 +43,8 @@
 
 - [x] Export as searchable pdf
 - [x] While showing text paragraphs should be together otherwise read aloud cuts between sentences. We can do this while exporting, maybe a button to make section locked and fixed.
-- [ ] Add semantic Markdown export with proper heading structure for browser read-aloud and reader view compatibility. We can use reading order (position) to create page structure.
-- [ ] Exclude system/page headers (e.g., "sayfa-7" annotations) during semantic PDF and Markdown exports to deliver clean, read-aloud compatible text.
+- [x] Add semantic Markdown export with proper heading structure for browser read-aloud and reader view compatibility. We can use reading order (position) to create page structure.
+- [x] Exclude system/page headers (e.g., "sayfa-7" annotations) during semantic PDF and Markdown exports to deliver clean, read-aloud compatible text.
 - [x] Export whole pdf with all pages.
 - [x] Exported pdfs dont look same with ui text editor. Paragraphs and sections looks out of position.
 

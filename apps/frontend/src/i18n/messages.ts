@@ -125,7 +125,7 @@ const en = {
   },
 
   export: {
-    title: "Download as PDF",
+    title: "Export",
     format: "Export format",
     layoutPdf: "PDF (Layout)",
     layoutPdfHint:
@@ -133,6 +133,11 @@ const en = {
     semanticPdf: "PDF (Semantic)",
     semanticPdfHint:
       "Makes flowing text in reading order, with headings and paragraphs.",
+    markdownHint:
+      "Makes a text file with headings, lists and paragraphs, for read-aloud and reader views.",
+    dropPageMarks: "Leave out page headers and numbers",
+    dropPageMarksHint:
+      "Removes running headers, footers and page numbers, and joins paragraphs that go on on the next page.",
     from: (page: number) => `From: ${page}`,
     to: (page: number) => `To: ${page}`,
     firstPage: "First page",
@@ -336,7 +341,7 @@ const tr: Messages = {
   },
 
   export: {
-    title: "PDF Olarak İndir",
+    title: "Dışa Aktar",
     format: "Dışa Aktarma Formatı",
     layoutPdf: "PDF (Düzen)",
     layoutPdfHint:
@@ -344,6 +349,11 @@ const tr: Messages = {
     semanticPdf: "PDF (Semantik)",
     semanticPdfHint:
       "Metinleri okuma sırasına göre akışkan şekilde dizer, başlıkları ve paragrafları düzenler.",
+    markdownHint:
+      "Sesli okuma ve okuyucu görünümü için başlıkları, listeleri ve paragrafları olan bir metin dosyası üretir.",
+    dropPageMarks: "Sayfa başlıklarını ve numaralarını çıkar",
+    dropPageMarksHint:
+      "Sayfa üstü ve altı yazılarını, sayfa numaralarını çıkarır; sonraki sayfada süren paragrafları birleştirir.",
     from: (page) => `Başlangıç: ${page}`,
     to: (page) => `Bitiş: ${page}`,
     firstPage: "Başlangıç Sayfası",
