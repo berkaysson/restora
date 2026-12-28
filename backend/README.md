@@ -97,7 +97,8 @@ Uygulama varsayılan olarak **http://localhost:8000** adresinde çalışmaya ba�
 Tüm yeni API uç noktaları `/api/v2` ön eki ile sunulmaktadır:
 
 ### Doküman Yönetim API'leri
-- `POST /api/v2/ocr/upload` - Çok sayfalı belge yükleme ve asenkron OCR kuyruğunu tetikleme.
+- `POST /api/v2/ocr/inspect` - Yüklenecek dosyanın sayfa sayısını öğrenme (hiçbir şey kaydedilmez).
+- `POST /api/v2/ocr/upload` - Çok sayfalı belge yükleme ve asenkron OCR kuyruğunu tetikleme. İsteğe bağlı `pages` alanı (örn. `1-5,7,10-*`) yalnızca o sayfaları işler.
 - `GET /api/v2/ocr/list-uploads` - Yüklenen ve işlenmekte olan tüm işlerin listesi.
 - `DELETE /api/v2/ocr/delete-upload/{job_id}` - Fiziksel dosyalar ve veritabanı kayıtları dahil olmak üzere bir işi silme.
 - `POST /api/v2/ocr/process-existing/{job_id}` - Mevcut bir belgeyi sıfırlayıp kuyruğa yeniden ekleme.

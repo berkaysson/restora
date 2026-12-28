@@ -1,9 +1,22 @@
 import uuid
 import os
+from typing import Optional
 from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.interfaces import IDocumentRepository, IFileStorage, IPageRasterizer, ITaskQueue
+from domain.value_objects.page_selection import PageSelection
 from application.dto.document_dto import DocumentDTO
+
+def supported_extension(filename: str) -> str:
+    """Dosyanın uzantısını döner; desteklenmiyorsa ValueError fırlatır."""
+    allowed_extensions = [".pdf", ".png", ".jpg", ".jpeg"]
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in allowed_extensions:
+        raise ValueError(
+            f"Desteklenmeyen dosya formatı: {ext}. Sadece PDF ve resim dosyaları kabul edilir."
+        )
+    return ext
+
 
 class UploadDocumentUseCase:
     """Yeni bir doküman yükleme iş akışını yönetir."""
@@ -21,49 +34,59 @@ class UploadDocumentUseCase:
         self.task_queue = task_queue
         self.rasterizer = rasterizer
 
-    async def execute(self, filename: str, content: bytes) -> DocumentDTO:
-        # 1. Dosya tipi kontrolü
-        allowed_extensions = [".pdf", ".png", ".jpg", ".jpeg"]
-        ext = os.path.splitext(filename)[1].lower()
-        if ext not in allowed_extensions:
-            raise ValueError(
-                f"Desteklenmeyen dosya formatı: {ext}. Sadece PDF ve resim dosyaları kabul edilir."
-            )
+    async def execute(
+        self, filename: str, content: bytes, pages: Optional[str] = None
+    ) -> DocumentDTO:
+        """
+        Args:
+            pages: İşlenecek sayfalar, örn. "1-5,7,10-*"; None ise tüm sayfalar.
+                Sayfalar kaynak dosyadaki numaralarını korur; total_pages
+                yalnızca seçilen sayfaları sayar.
 
-        # 2. Benzersiz bir Job ID oluştur
+        Raises:
+            ValueError: Dosya tipi desteklenmiyorsa.
+            InvalidPageSelectionException: Sayfa seçimi geçersizse.
+        """
+        # 1. Dosya tipi kontrolü
+        ext = supported_extension(filename)
+
+        # 2. İşlenecek sayfaları belirle; seçim geçersizse hiçbir şey kaydedilmez
+        page_count = self._get_page_count(ext, content)
+        if pages is None:
+            selection = PageSelection.all(page_count)
+        else:
+            selection = PageSelection.parse(pages, page_count)
+
+        # 3. Benzersiz bir Job ID oluştur
         job_id = str(uuid.uuid4())
 
-        # 3. Dosyayı Infrastructure üzerinden kaydet
+        # 4. Dosyayı Infrastructure üzerinden kaydet
         file_path = self.storage.save_file(job_id, filename, content)
-
-        # 4. Sayfa sayısını tespit et (PDF için gerçek sayfa sayısı, resim için 1)
-        total_pages = self._get_page_count(file_path)
 
         # 5. Domain Entity'lerini oluştur (Doküman + Sayfalar)
         document = Document(
             id=job_id,
             filename=filename,
-            total_pages=total_pages,
+            total_pages=len(selection.pages),
             file_path=file_path
         )
-        for i in range(1, total_pages + 1):
+        for i in selection.pages:
             document.pages.append(Page(document_id=job_id, page_number=i))
 
         # 6. Veritabanına kaydet
         self.repository.save(document)
 
         # 7. Her sayfayı kuyruğa ekle (asenkron işleme başlatılır)
-        for i in range(1, total_pages + 1):
+        for i in selection.pages:
             await self.task_queue.enqueue_page(job_id, i, file_path)
 
         return DocumentDTO.from_document(document)
 
-    def _get_page_count(self, file_path: str) -> int:
-        """Dosyanın sayfa sayısını belirler."""
-        ext = os.path.splitext(file_path)[1].lower()
+    def _get_page_count(self, ext: str, content: bytes) -> int:
+        """Dosyanın sayfa sayısını belirler (PDF için gerçek sayı, resim için 1)."""
         if ext == ".pdf":
             try:
-                return self.rasterizer.count_pages(file_path)
+                return self.rasterizer.count_pages(content)
             except Exception:
                 return 1
         return 1  # Resim dosyaları tek sayfadır

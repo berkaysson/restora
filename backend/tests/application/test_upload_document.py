@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from application.use_cases.upload_document import UploadDocumentUseCase
+from domain.exceptions.business_exceptions import InvalidPageSelectionException
 from domain.value_objects.document_status import DocumentStatus
 from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
 from tests.fakes import FakeLogger
@@ -52,3 +53,25 @@ def test_unreadable_pdf_falls_back_to_one_page(repository, storage, task_queue):
     )
     assert dto.total_pages == 1
     assert len(task_queue.enqueued) == 1
+
+
+def test_only_selected_pages_are_kept_with_their_own_numbers(
+    repository, storage, task_queue, pdf_bytes
+):
+    dto = asyncio.run(
+        _use_case(repository, storage, task_queue).execute("kitap.pdf", pdf_bytes, "3,1")
+    )
+
+    assert dto.total_pages == 2
+    assert [p.page_number for p in repository.get_by_id(dto.id).pages] == [1, 3]
+    assert [page for _, page, _ in task_queue.enqueued] == [1, 3]
+
+
+def test_invalid_selection_stores_nothing(repository, storage, task_queue, pdf_bytes):
+    with pytest.raises(InvalidPageSelectionException):
+        asyncio.run(
+            _use_case(repository, storage, task_queue).execute("kitap.pdf", pdf_bytes, "2-4")
+        )
+    assert repository.list_all() == []
+    assert task_queue.enqueued == []
+    assert list(storage.base_dir.iterdir()) == []
