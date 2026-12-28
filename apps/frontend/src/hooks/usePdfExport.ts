@@ -212,7 +212,7 @@ export function usePdfExport() {
           doc.setFontSize(fontSize);
           // jsPDF text positioning: y coordinate is the baseline.
           // To match UI (top-left), we offset y by the baseline ratio.
-          doc.text(line.text, position.left, position.top + fontSize);
+          doc.text(stripHtmlTags(line.text), position.left, position.top + fontSize);
         });
       }
     },
