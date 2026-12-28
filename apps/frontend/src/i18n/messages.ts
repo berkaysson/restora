@@ -48,6 +48,8 @@ const en = {
   navigation: {
     previousPage: "Previous page",
     nextPage: "Next page",
+    selectedPages: (count: number) =>
+      `${count} ${count === 1 ? "page" : "pages"} selected from the file`,
     zoomOut: "Zoom out (Ctrl + Scroll)",
     zoomIn: "Zoom in (Ctrl + Scroll)",
     resetZoom: "100% (Reset)",
@@ -233,6 +235,7 @@ const tr: Messages = {
   navigation: {
     previousPage: "Önceki Sayfa",
     nextPage: "Sonraki Sayfa",
+    selectedPages: (count) => `Dosyadan seçilen ${count} sayfa`,
     zoomOut: "Uzaklaştır (Ctrl + Scroll)",
     zoomIn: "Yakınlaştır (Ctrl + Scroll)",
     resetZoom: "%100 (Sıfırla)",

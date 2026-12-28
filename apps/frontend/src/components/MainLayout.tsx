@@ -33,7 +33,7 @@ export const MainLayout = () => {
     setIsHeaderCompact,
   } = useLayout();
 
-  const { data, clearAnalysis } = useAnalysis();
+  const { data, pageNumbers, clearAnalysis } = useAnalysis();
   const { handleUpload, handleOpenFile, cancelProcessing } = useFileProcessing();
   const { handleExportPdf } = usePdfExport();
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
@@ -119,7 +119,7 @@ export const MainLayout = () => {
           isOpen={isExportDialogOpen}
           onClose={() => setIsExportDialogOpen(false)}
           onExport={handleExportPdf}
-          totalPages={totalPages}
+          pageNumbers={pageNumbers}
         />
       )}
     </div>

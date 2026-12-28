@@ -64,6 +64,8 @@ interface AnalysisContextType {
   toggleGlobalLabel: (label: string) => void;
   /** All unique labels across all pages */
   allLabels: string[];
+  /** Numbers of the document's pages in the source file, ascending; may skip */
+  pageNumbers: number[];
   /** Original pages data (before any edits) */
   originalPages: PageData[];
   /** Set original pages data */
@@ -188,6 +190,11 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
     });
     return Array.from(labels).sort();
   }, [allPages]);
+
+  const pageNumbers = useMemo(
+    () => allPages.map((page) => page.page_number ?? 1).sort((a, b) => a - b),
+    [allPages],
+  );
 
   const clearAnalysis = useCallback(() => {
     setData(null);
@@ -320,6 +327,7 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
       globalHiddenLabels,
       toggleGlobalLabel,
       allLabels,
+      pageNumbers,
       originalPages,
       setOriginalPages,
       pageHiddenLabels,
@@ -342,6 +350,7 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
       globalHiddenLabels,
       toggleGlobalLabel,
       allLabels,
+      pageNumbers,
       originalPages,
       pageHiddenLabels,
       setPageHiddenLabels,

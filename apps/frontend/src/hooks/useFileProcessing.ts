@@ -99,26 +99,22 @@ export function useFileProcessing() {
 
         setAllPages(processedPages);
         setTotalPages(processedPages.length);
-        setCurrentPage(1);
+        setCurrentPage(processedPages[0]?.page_number ?? 1);
 
-        // Set initial page data to page 1
+        // Show the first page; it is not page 1 when only some pages were selected
         if (processedPages.length > 0) {
-          const firstPage = processedPages.find(
-            (p: PageData) => p.page_number === 1,
-          );
-          if (firstPage) {
-            setHiddenLabels([]);
-            setSelectedIndex(null);
-            setData({
-              status: "success",
-              job_id: jobId,
-              clean_image: firstPage.clean_image,
-              text: firstPage.text,
-              layout: firstPage.layout,
-              typos: [],
-              page_number: firstPage.page_number,
-            });
-          }
+          const firstPage = processedPages[0];
+          setHiddenLabels([]);
+          setSelectedIndex(null);
+          setData({
+            status: "success",
+            job_id: jobId,
+            clean_image: firstPage.clean_image,
+            text: firstPage.text,
+            layout: firstPage.layout,
+            typos: [],
+            page_number: firstPage.page_number,
+          });
         }
 
         setLoading(false);
@@ -247,7 +243,7 @@ export function useFileProcessing() {
 
           if (data.event === "page_completed") {
             addLog(
-              `Frontend: Page ${data.page_number}/${data.total_pages} processed`,
+              `Frontend: Page ${data.page_number} processed (${data.processed_pages}/${data.total_pages})`,
               "system",
             );
           } else {

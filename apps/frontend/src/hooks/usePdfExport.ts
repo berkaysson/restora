@@ -57,7 +57,7 @@ export function usePdfExport() {
 
       if (sourcePages && sourcePages.length > 0) {
         const start = startPage || 1;
-        const end = endPage || sourcePages.length;
+        const end = endPage || Infinity;
         return sourcePages
             .filter(
                 (p) => (p.page_number || 0) >= start && (p.page_number || 0) <= end,
