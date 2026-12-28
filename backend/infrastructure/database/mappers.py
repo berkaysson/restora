@@ -1,8 +1,10 @@
 import json
+from dataclasses import asdict
 from sqlite3 import Row
 from datetime import datetime, timezone
 from domain.entities.document import Document
 from domain.entities.page import Page
+from domain.value_objects.document_edits import DocumentEdits, PageEdits
 from domain.value_objects.document_status import DocumentStatus
 from domain.value_objects.ocr_result import OCRResult, LayoutData
 
@@ -65,4 +67,24 @@ class DatabaseMapper:
             pages=pages,
             created_at=_utc(row["created_at"]),
             updated_at=_utc(row["updated_at"]),
+        )
+
+    @staticmethod
+    def edits_to_json(edits: DocumentEdits) -> str:
+        return json.dumps(asdict(edits), ensure_ascii=False)
+
+    @staticmethod
+    def edits_from_json(edits_json: str) -> DocumentEdits:
+        data = json.loads(edits_json)
+        # JSON object keys are strings
+        return DocumentEdits(
+            hidden_labels=tuple(data["hidden_labels"]),
+            pages={
+                int(number): PageEdits(
+                    lines={int(index): text for index, text in page["lines"].items()},
+                    deleted_lines=tuple(page["deleted_lines"]),
+                    hidden_labels=tuple(page["hidden_labels"]),
+                )
+                for number, page in data["pages"].items()
+            },
         )

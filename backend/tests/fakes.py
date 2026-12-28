@@ -17,6 +17,7 @@ from domain.interfaces import (
     IOCREngine,
     ITaskQueue,
 )
+from domain.value_objects.document_edits import DocumentEdits
 from domain.value_objects.document_status import DocumentStatus
 from domain.value_objects.ocr_capabilities import OcrCapabilities
 from domain.value_objects.ocr_engine_status import OcrEngineStatus
@@ -26,6 +27,7 @@ from domain.value_objects.ocr_result import LayoutData, OCRResult
 class InMemoryDocumentRepository(IDocumentRepository):
     def __init__(self) -> None:
         self._documents: Dict[str, Document] = {}
+        self._edits: Dict[str, DocumentEdits] = {}
         self.calls: List[str] = []
 
     def save(self, document: Document) -> None:
@@ -44,6 +46,7 @@ class InMemoryDocumentRepository(IDocumentRepository):
     def delete(self, job_id: str) -> None:
         self.calls.append("delete")
         self._documents.pop(job_id, None)
+        self._edits.pop(job_id, None)
 
     def save_page(self, page: Page) -> None:
         self.calls.append("save_page")
@@ -102,6 +105,14 @@ class InMemoryDocumentRepository(IDocumentRepository):
             for page in sorted(document.pages, key=lambda p: p.page_number)
             if page.status in unfinished
         ]
+
+    def get_edits(self, job_id: str) -> DocumentEdits:
+        self.calls.append("get_edits")
+        return copy.deepcopy(self._edits.get(job_id, DocumentEdits()))
+
+    def save_edits(self, job_id: str, edits: DocumentEdits) -> None:
+        self.calls.append("save_edits")
+        self._edits[job_id] = copy.deepcopy(edits)
 
     # Test yardımcıları -------------------------------------------------
 

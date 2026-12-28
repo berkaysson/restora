@@ -6,6 +6,7 @@ from typing import Iterator, List, Optional, Tuple
 from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.interfaces import IDocumentRepository
+from domain.value_objects.document_edits import DocumentEdits
 from domain.value_objects.document_status import DocumentStatus
 from infrastructure.database.mappers import DatabaseMapper
 import database
@@ -190,6 +191,24 @@ class SqliteDocumentRepository(IDocumentRepository):
                 (DatabaseMapper.to_page_entity(row), row["document_file_path"])
                 for row in rows
             ]
+
+    def get_edits(self, job_id: str) -> DocumentEdits:
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT edits_json FROM document_edits WHERE document_id = ?", (job_id,)
+            ).fetchone()
+            return DatabaseMapper.edits_from_json(row["edits_json"]) if row else DocumentEdits()
+
+    def save_edits(self, job_id: str, edits: DocumentEdits) -> None:
+        with self._connection() as conn:
+            with conn:
+                conn.execute(
+                    """INSERT INTO document_edits (document_id, edits_json) VALUES (?, ?)
+                       ON CONFLICT(document_id) DO UPDATE SET
+                           edits_json = excluded.edits_json,
+                           updated_at = CURRENT_TIMESTAMP""",
+                    (job_id, DatabaseMapper.edits_to_json(edits)),
+                )
 
     def update_document_progress(self, job_id: str, processed_pages: int, status) -> None:
         """

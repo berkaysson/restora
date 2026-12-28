@@ -24,6 +24,8 @@ from application.use_cases.process_page import ProcessPageUseCase
 from application.use_cases.reprocess_document import ReprocessDocumentUseCase
 from application.use_cases.list_documents import ListDocumentsUseCase
 from application.use_cases.get_document import GetDocumentUseCase
+from application.use_cases.get_document_edits import GetDocumentEditsUseCase
+from application.use_cases.save_document_edits import SaveDocumentEditsUseCase
 from application.use_cases.delete_document import DeleteDocumentUseCase
 from application.use_cases.cancel_document import CancelDocumentUseCase
 from application.use_cases.get_ocr_engine_status import GetOcrEngineStatusUseCase
@@ -161,6 +163,18 @@ def get_get_document_use_case(
     repository: SqliteDocumentRepository = Depends(get_repository),
 ) -> GetDocumentUseCase:
     return GetDocumentUseCase(repository)
+
+
+def get_get_document_edits_use_case(
+    repository: SqliteDocumentRepository = Depends(get_repository),
+) -> GetDocumentEditsUseCase:
+    return GetDocumentEditsUseCase(repository)
+
+
+def get_save_document_edits_use_case(
+    repository: SqliteDocumentRepository = Depends(get_repository),
+) -> SaveDocumentEditsUseCase:
+    return SaveDocumentEditsUseCase(repository)
 
 
 def get_delete_document_use_case(

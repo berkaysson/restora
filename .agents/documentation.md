@@ -28,6 +28,7 @@ backend/
 │   │   └── page.py                 # Page Entity nesnesi
 │   ├── value_objects/              # Değişmez Kavramlar ve Tipler
 │   │   ├── document_status.py      # Durum Enum Tanımları (PENDING, PROCESSING, vb.)
+│   │   ├── document_edits.py       # Kullanıcının düzenlemeleri (OCR sonucundan ayrı)
 │   │   ├── external_log.py         # Dışarıdan gelen log kaydı
 │   │   ├── ocr_capabilities.py     # OCR motorunun batch limiti, cihazı, dilleri
 │   │   ├── ocr_engine_status.py    # OCR motorunun anlık durumu
@@ -43,6 +44,8 @@ backend/
 │   │   ├── process_page.py         # Tek sayfanın OCR süreçlerini yürütme
 │   │   ├── reprocess_document.py   # Mevcut dokümanın eksik sayfalarını yeniden işleme
 │   │   ├── get_document.py         # Tek bir dokümanın detayını sorgulama
+│   │   ├── get_document_edits.py   # Kaydedilmiş düzenlemeleri getirme
+│   │   ├── save_document_edits.py  # Düzenlemeleri kaydetme
 │   │   ├── list_documents.py       # Dokümanları listeleme
 │   │   ├── delete_document.py      # Doküman silme (dosyalar ve DB dahil)
 │   │   ├── cancel_document.py      # Süren işlemi iptal edip dokümanı silme
@@ -51,6 +54,7 @@ backend/
 │   │   └── ingest_external_log.py  # Dışarıdan gelen logu yayınlama
 │   └── dto/                        # Data Transfer Objects (Veri Taşıma Şablonları)
 │       ├── document_dto.py         # Document, Page, OCRResult Pydantic şemaları
+│       ├── edits_dto.py            # Düzenlemelerin şeması
 │       ├── engine_dto.py           # OCR motoru durumu şeması
 │       └── log_dto.py              # Dış log isteği şeması
 │
@@ -141,6 +145,8 @@ Uygulama kullanım senaryolarını barındırır. İş akışlarını orkestre e
   Dokümanın kuyruktaki ve çalışan sayfalarını iptal eder, dosyalarını ve veritabanı kaydını siler, istemcilere `job_cancelled` olayını yayınlar.
 - **RecoverUnfinishedPagesUseCase:**
   Uygulama açılırken çalışır. Önceki oturumda yarım kalan (`PENDING` / `PROCESSING`) sayfaları yeniden kuyruğa ekler; kaynak dosyası silinmiş sayfaları `FAILED` yapar.
+- **GetDocumentEditsUseCase / SaveDocumentEditsUseCase:**
+  Kullanıcının düzelttiği ve sildiği satırları, gizlediği etiketleri `document_edits` tablosunda belge başına tek kayıt olarak okur ve yazar. Satırlar orijinal OCR satırlarının sıra numarasıyla tutulur; OCR sonucu değişmez.
 - **Diğerleri:**
   `GetDocumentUseCase`, `ListDocumentsUseCase` ve `DeleteDocumentUseCase` sorgulama ve silme işlemlerini, `GetOcrEngineStatusUseCase` motor durumunu, `IngestExternalLogUseCase` dışarıdan gelen logları yürütür.
 
@@ -176,7 +182,7 @@ Web isteklerini alan, doğrulayan ve ilgili Use Case'i tetikleyen FastAPI katman
   `get_repository()`, `get_storage()`, `get_task_queue()` gibi fabrika fonksiyonları aracılığıyla somut sınıfların (adapters) singleton örneklerini oluşturur ve Use Case sınıflarına enjekte eder. FastAPI endpoint'leri sadece `Depends(get_upload_use_case)` gibi DI çağrıları yapar.
 - **Yönlendiriciler (routers/):**
   - `ocr.py`: Yükleme, listeleme, silme, iptal ve yeniden işleme API uç noktaları.
-  - `documents.py`: Belgeleri ve bunlara ait sayfaları sorgulayan sorgu (Read) API uç noktaları.
+  - `documents.py`: Belgeleri ve bunlara ait sayfaları sorgulayan API uç noktaları ve düzenlemeler (`GET` / `PUT /api/v2/documents/{job_id}/edits`).
   - `websocket.py`: İlerleme durumu yayını yapan WebSocket sunucusu.
   - `logs.py`: Sistem genelinde `logger.py` tarafından üretilen logları anlık olarak tarayıcıya yayınlayan WebSocket sunucusu.
   - `logs_api.py`: Dışarıdan gelen logları kabul eden HTTP uç noktası (`POST /api/v2/logs`).
