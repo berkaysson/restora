@@ -28,7 +28,7 @@
 - [x] Enchance detected text section
 - [x] Highlight words with OCR confidence below 90% or user input value in yellow within editor to prioritize critical corrections.
 - [ ] Use WebSocket infrastructure for progressive text loading to enable immediate playback of processed pages without waiting.
-- [ ] We should store and save the deleted lines and sections.
+- [x] We should store and save the deleted lines and sections.
 - [x] Enable removing some sections from all pages. It should export with that
 - [x] User can cancel jobs
 - [x] Bolded text should be bolded and the tags like <b> should be cleared from text.
@@ -37,7 +37,7 @@
 - [x] Lets show the reading order in LayoutBlocksView.
 - [ ] Add a quick-cleanup action to remove all layout blocks labeled "no label" from the page layout to speed up layout refinement.
 - [ ] Implement a threshold-based automated cleanup button to delete all detected text blocks below a user-defined OCR confidence score to reduce manual noise removal.
-- [ ] Build a state persistence system to automatically save document settings and edits (including deleted blocks, text corrections, and hidden/removed layers) across sessions.
+- [x] Build a state persistence system to automatically save document settings and edits (including deleted blocks, text corrections, and hidden/removed layers) across sessions.
 
 ## Export & Read-Aloud Features
 

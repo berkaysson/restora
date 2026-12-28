@@ -8,7 +8,9 @@ import {
   RotateCcw,
   Eye,
   EyeOff,
+  Undo2,
 } from "lucide-react";
+import { useAnalysis } from "../../../context/AnalysisContext";
 import { useEditor } from "../../../context/EditorContext";
 import { useMessages } from "../../../i18n";
 import { SaveStatus } from "./SaveStatus";
@@ -42,10 +44,11 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   onViewModeChange,
 }) => {
   const { showLayoutDetails, setShowLayoutDetails } = useEditor();
+  const { deletedLineCount, restoreLastDeletedLine, isPageEdited, resetPage } = useAnalysis();
   const t = useMessages();
   return (
     <div className="sticky top-0 z-20 flex flex-col gap-1 p-2 border-b shadow-sm border-base-content/5 bg-base-100">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-1">
         <div className="flex items-center gap-2">
           {/* View Mode Toggle */}
           <div className="p-1 join bg-base-200/50">
@@ -87,7 +90,29 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             </button>
           </div>
         </div>
-        <SaveStatus />
+        <div className="flex flex-wrap items-center gap-1 ml-auto">
+          {deletedLineCount > 0 && (
+            <button
+              onClick={restoreLastDeletedLine}
+              className="btn btn-ghost btn-xs"
+              title={t.editor.restoreLineTitle}
+            >
+              <Undo2 size={14} />
+              {t.editor.restoreLine(deletedLineCount)}
+            </button>
+          )}
+          {isPageEdited && (
+            <button
+              onClick={() => confirm(t.editor.confirmResetPage) && resetPage()}
+              className="btn btn-ghost btn-xs"
+              title={t.editor.resetPageTitle}
+            >
+              <RotateCcw size={14} />
+              {t.editor.resetPage}
+            </button>
+          )}
+          <SaveStatus />
+        </div>
       </div>
 
       {/* Labels Management Accordion */}

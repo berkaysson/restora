@@ -19,7 +19,7 @@ import {
 } from "react";
 import type { TextLine } from "../types";
 import type { PageData } from "../types";
-import type { DocumentEditsDTO } from "../api/types";
+import type { DocumentEditsDTO, PageEditsDTO } from "../api/types";
 import { EditsService } from "../services/edits.service";
 import { useLayout } from "./LayoutContext";
 import { stripHtmlTags } from "../utils/textUtils";
@@ -60,6 +60,14 @@ interface AnalysisContextType {
   updateTextLine: (index: number, newText: string) => void;
   /** Delete a text line completely */
   deleteTextLine: (index: number) => void;
+  /** How many lines of the current page are deleted */
+  deletedLineCount: number;
+  /** Bring back the line of the current page that was deleted last */
+  restoreLastDeletedLine: () => void;
+  /** Whether the text of the current page differs from what OCR read */
+  isPageEdited: boolean;
+  /** Undo all corrections and deletions on the current page; hidden labels stay */
+  resetPage: () => void;
   /** All pages with the user's edits applied */
   allPages: PageData[];
   /** Index of the currently selected text line */
@@ -243,6 +251,30 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
     [data, currentPage],
   );
 
+  const { lines: correctedLines, deleted_lines: deletedLines } = getPageEdits(edits, currentPage);
+  const deletedLineCount = deletedLines.length;
+  const isPageEdited = deletedLineCount > 0 || Object.keys(correctedLines).length > 0;
+
+  const changeCurrentPage = useCallback(
+    (change: (page: PageEditsDTO) => Partial<PageEditsDTO>) => {
+      setEdits((prev) => changePageEdits(prev, currentPage, change(getPageEdits(prev, currentPage))));
+      // Lines move: positions no longer point at the same line
+      setEditingIndex(null);
+      setSelectedIndex(null);
+    },
+    [currentPage],
+  );
+
+  const restoreLastDeletedLine = useCallback(
+    () => changeCurrentPage((page) => ({ deleted_lines: page.deleted_lines.slice(0, -1) })),
+    [changeCurrentPage],
+  );
+
+  const resetPage = useCallback(
+    () => changeCurrentPage(() => ({ lines: {}, deleted_lines: [] })),
+    [changeCurrentPage],
+  );
+
   const averageConfidence = useMemo(() => {
     if (!data?.layout?.text_lines || data.layout.text_lines.length === 0) {
       return 0;
@@ -269,6 +301,10 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
       setEditingIndex,
       updateTextLine,
       deleteTextLine,
+      deletedLineCount,
+      restoreLastDeletedLine,
+      isPageEdited,
+      resetPage,
       allPages,
       selectedIndex,
       setSelectedIndex,
@@ -291,6 +327,10 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
       editingIndex,
       updateTextLine,
       deleteTextLine,
+      deletedLineCount,
+      restoreLastDeletedLine,
+      isPageEdited,
+      resetPage,
       allPages,
       selectedIndex,
       globalHiddenLabels,
