@@ -53,7 +53,7 @@ export function usePdfExport() {
   const getPagesToExport = useCallback(
     (startPage?: number, endPage?: number, includeChanges: boolean = true) => {
       const sourcePages =
-          includeChanges || originalPages.length === 0 ? allPages : originalPages;
+          includeChanges ? allPages : originalPages;
 
       if (sourcePages && sourcePages.length > 0) {
         const start = startPage || 1;

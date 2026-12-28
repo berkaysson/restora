@@ -44,6 +44,23 @@ export interface DocumentDTO {
   updated_at: string;
 }
 
+/** Edits of one page; lines are indexes into the page's original OCR lines */
+export interface PageEditsDTO {
+  /** Line index → corrected text */
+  lines: Record<number, string>;
+  /** In the order they were deleted */
+  deleted_lines: number[];
+  hidden_labels: string[];
+}
+
+/** Everything the user changed in a document, apart from the OCR result */
+export interface DocumentEditsDTO {
+  /** Labels hidden on all pages */
+  hidden_labels: string[];
+  /** Page number → edits; pages without edits are left out */
+  pages: Record<number, PageEditsDTO>;
+}
+
 /** State of the OCR engine; device fields are null unless it is ready */
 export interface OcrEngineStatusDTO {
   state: "downloading" | "starting" | "ready" | "stopped";

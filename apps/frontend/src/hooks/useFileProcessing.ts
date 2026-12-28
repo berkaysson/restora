@@ -13,6 +13,7 @@ import { useLayout } from "../context/LayoutContext";
 import { useAnalysis } from "../context/AnalysisContext";
 import { useLogs } from "../context/LogContext";
 import { fixTurkishHyphens } from "../utils/textUtils";
+import { NO_EDITS } from "../utils/documentEdits";
 import type { PageData } from "../types";
 import { DocumentsQueryService } from "../services/documents-query.service";
 import { OcrActionService } from "../services/ocr-action.service";
@@ -62,8 +63,7 @@ export function useFileProcessing() {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
 
-  const { setData, setHiddenLabels, setAllPages, allPages, setSelectedIndex, clearAnalysis } =
-    useAnalysis();
+  const { loadDocument, setSelectedIndex, setEditingIndex, clearAnalysis } = useAnalysis();
   const { addLog, clearLogs } = useLogs();
 
   const fetchAllPages = useCallback(
@@ -81,7 +81,10 @@ export function useFileProcessing() {
           const parsedLayout = {
             width: layoutRaw.width || 0,
             height: layoutRaw.height || 0,
-            text_lines: layoutRaw.lines || [],
+            text_lines: (layoutRaw.lines || []).map((line: any, index: number) => ({
+              ...line,
+              source_index: index,
+            })),
             layout_blocks: layoutRaw.blocks || [],
           };
 
@@ -97,29 +100,9 @@ export function useFileProcessing() {
           };
         });
 
-        setAllPages(processedPages);
+        loadDocument(processedPages, NO_EDITS);
         setTotalPages(processedPages.length);
         setCurrentPage(1);
-
-        // Set initial page data to page 1
-        if (processedPages.length > 0) {
-          const firstPage = processedPages.find(
-            (p: PageData) => p.page_number === 1,
-          );
-          if (firstPage) {
-            setHiddenLabels([]);
-            setSelectedIndex(null);
-            setData({
-              status: "success",
-              job_id: jobId,
-              clean_image: firstPage.clean_image,
-              text: firstPage.text,
-              layout: firstPage.layout,
-              typos: [],
-              page_number: firstPage.page_number,
-            });
-          }
-        }
 
         setLoading(false);
         setIsOverlayOpen(false);
@@ -134,36 +117,20 @@ export function useFileProcessing() {
     },
     [
       addLog,
-      setData,
-      setHiddenLabels,
+      loadDocument,
       setLoading,
       setIsOverlayOpen,
-      setAllPages,
       setLoadingMessage,
       setTotalPages,
       setCurrentPage,
-      setSelectedIndex,
     ],
   );
 
-  // Update displayed data when currentPage changes
+  // Line positions belong to the page they were picked on
   useEffect(() => {
-    if (currentPage > 0 && allPages.length > 0) {
-      const pageData = allPages.find((p) => p.page_number === currentPage);
-      if (pageData) {
-        setSelectedIndex(null);
-        setData({
-          status: "success",
-          job_id: pageData.job_id || "",
-          clean_image: pageData.clean_image,
-          text: pageData.text,
-          layout: pageData.layout,
-          typos: [],
-          page_number: pageData.page_number,
-        });
-      }
-    }
-  }, [currentPage, allPages, setData, setHiddenLabels, setSelectedIndex]);
+    setSelectedIndex(null);
+    setEditingIndex(null);
+  }, [currentPage, setSelectedIndex, setEditingIndex]);
 
   // Check queue status periodically or rely on WS?
   // WS is better. We will connect specifically for the job.
