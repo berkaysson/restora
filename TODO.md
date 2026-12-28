@@ -51,5 +51,3 @@
 ## Testing & Documentation
 
 - [x] Document the code better
-- [ ] Add unit tests and agent instructions
-- [ ] Add rules and skills
