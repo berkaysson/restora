@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useEditor } from "../../../context/EditorContext";
 import { useMessages } from "../../../i18n";
+import { SaveStatus } from "./SaveStatus";
 
 export type EditorViewMode = "text-lines" | "layout-blocks" | "confidence";
 
@@ -86,6 +87,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             </button>
           </div>
         </div>
+        <SaveStatus />
       </div>
 
       {/* Labels Management Accordion */}

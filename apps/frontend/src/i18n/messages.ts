@@ -94,6 +94,10 @@ const en = {
     blockCount: (count: number) => `${count} ${count === 1 ? "BLOCK" : "BLOCKS"}`,
     averageConfidence: (percent: number) => `${percent}% CONFIDENCE`,
     rawFlow: "RAW FLOW",
+    saved: "Saved",
+    saving: "Saving...",
+    saveFailed: "Changes not saved",
+    saveFailedHint: "The changes could not be saved. Restora keeps trying; do not close it yet.",
   },
 
   export: {
@@ -279,6 +283,10 @@ const tr: Messages = {
     blockCount: (count) => `${count} BLOK`,
     averageConfidence: (percent) => `%${percent} GÜVEN`,
     rawFlow: "HAM AKIŞ",
+    saved: "Kaydedildi",
+    saving: "Kaydediliyor...",
+    saveFailed: "Değişiklikler kaydedilmedi",
+    saveFailedHint: "Değişiklikler kaydedilemedi. Restora denemeye devam ediyor; henüz kapatmayın.",
   },
 
   export: {

@@ -10,6 +10,7 @@ export const ENDPOINTS = {
     GET_PAGES: (jobId: string) => `/api/v2/documents/${jobId}/pages`,
     GET_PAGE: (jobId: string, pageNumber: number) =>
       `/api/v2/documents/${jobId}/pages/${pageNumber}`,
+    EDITS: (jobId: string) => `/api/v2/documents/${jobId}/edits`,
   },
 
   OCR: {

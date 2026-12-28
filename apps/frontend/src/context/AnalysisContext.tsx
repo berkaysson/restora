@@ -13,11 +13,14 @@ import {
   useState,
   useMemo,
   useCallback,
+  useEffect,
+  useRef,
   type ReactNode,
 } from "react";
 import type { TextLine } from "../types";
 import type { PageData } from "../types";
 import type { DocumentEditsDTO } from "../api/types";
+import { EditsService } from "../services/edits.service";
 import { useLayout } from "./LayoutContext";
 import { stripHtmlTags } from "../utils/textUtils";
 import {
@@ -107,6 +110,8 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [originalPages, setOriginalPages] = useState<PageData[]>([]);
   const [edits, setEdits] = useState<DocumentEditsDTO>(NO_EDITS);
+  /** What the backend already has: the edits as they were loaded */
+  const loadedEdits = useRef<DocumentEditsDTO>(NO_EDITS);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   const allPages = useMemo(
@@ -126,6 +131,7 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
   );
 
   const loadDocument = useCallback((pages: PageData[], savedEdits: DocumentEditsDTO) => {
+    loadedEdits.current = savedEdits;
     setOriginalPages(pages);
     setEdits(savedEdits);
     setHighlightIndex(null);
@@ -133,6 +139,13 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
     setEditingIndex(null);
     setSelectedIndex(null);
   }, []);
+
+  // Every change is a finished one (a saved line, a click), so it is saved at once
+  const jobId = originalPages[0]?.job_id;
+  useEffect(() => {
+    if (!jobId || edits === loadedEdits.current) return;
+    EditsService.save(jobId, edits);
+  }, [jobId, edits]);
 
   const toggleLabel = useCallback(
     (label: string) => {

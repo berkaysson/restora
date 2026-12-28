@@ -13,9 +13,9 @@ import { useLayout } from "../context/LayoutContext";
 import { useAnalysis } from "../context/AnalysisContext";
 import { useLogs } from "../context/LogContext";
 import { fixTurkishHyphens } from "../utils/textUtils";
-import { NO_EDITS } from "../utils/documentEdits";
 import type { PageData } from "../types";
 import { DocumentsQueryService } from "../services/documents-query.service";
+import { EditsService } from "../services/edits.service";
 import { OcrActionService } from "../services/ocr-action.service";
 import { RealtimeService } from "../services/realtime.service";
 import { currentMessages } from "../i18n";
@@ -70,7 +70,11 @@ export function useFileProcessing() {
     async (jobId: string) => {
       try {
         setLoadingMessage("loadingPages");
-        const res = await DocumentsQueryService.listPages(jobId);
+        // Without its saved edits the document must not open: the next edit would replace them
+        const [res, edits] = await Promise.all([
+          DocumentsQueryService.listPages(jobId),
+          EditsService.load(jobId),
+        ]);
         const pages = res.data;
 
         // Parse layout and fix text for all pages
@@ -100,7 +104,7 @@ export function useFileProcessing() {
           };
         });
 
-        loadDocument(processedPages, NO_EDITS);
+        loadDocument(processedPages, edits);
         setTotalPages(processedPages.length);
         setCurrentPage(1);
 
