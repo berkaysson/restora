@@ -15,10 +15,8 @@ class SaveDocumentEditsUseCase:
             DocumentNotFoundException: The document does not exist.
             ValueError: A page number or line index is impossible.
         """
-        document = self.repository.get_summary(job_id)
-        if not document:
+        if not self.repository.get_summary(job_id):
             raise DocumentNotFoundException(job_id)
-        domain_edits = edits.to_domain()
-        if any(number > document.total_pages for number in domain_edits.pages):
-            raise ValueError(f"The document has only {document.total_pages} page(s)")
-        self.repository.save_edits(job_id, domain_edits)
+        # Page numbers are those of the source file, so with only some pages
+        # selected they can be higher than total_pages.
+        self.repository.save_edits(job_id, edits.to_domain())

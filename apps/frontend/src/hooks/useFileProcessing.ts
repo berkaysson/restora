@@ -13,7 +13,7 @@ import { useLayout } from "../context/LayoutContext";
 import { useAnalysis } from "../context/AnalysisContext";
 import { useLogs } from "../context/LogContext";
 import { fixTurkishHyphens } from "../utils/textUtils";
-import type { PageData } from "../types";
+import type { PageData, PreOcrSettings } from "../types";
 import { DocumentsQueryService } from "../services/documents-query.service";
 import { EditsService } from "../services/edits.service";
 import { OcrActionService } from "../services/ocr-action.service";
@@ -40,8 +40,8 @@ const alertError = (error: unknown) => {
  * ```tsx
  * const { handleUpload, handleOpenFile } = useFileProcessing();
  *
- * // For file input element
- * <input type="file" onChange={handleUpload} accept=".pdf,.jpg,.png" />
+ * // Once the user has confirmed the settings for a file
+ * <PreOcrDialog file={file} onConfirm={(settings) => handleUpload(file, settings)} />
  *
  * // For reopening existing job
  * <button onClick={() => handleOpenFile(job.id)}>Open</button>
@@ -106,7 +106,7 @@ export function useFileProcessing() {
 
         loadDocument(processedPages, edits);
         setTotalPages(processedPages.length);
-        setCurrentPage(1);
+        setCurrentPage(processedPages[0]?.page_number ?? 1);
 
         setLoading(false);
         setIsOverlayOpen(false);
@@ -218,7 +218,7 @@ export function useFileProcessing() {
 
           if (data.event === "page_completed") {
             addLog(
-              `Frontend: Page ${data.page_number}/${data.total_pages} processed`,
+              `Frontend: Page ${data.page_number} processed (${data.processed_pages}/${data.total_pages})`,
               "system",
             );
           } else {
@@ -247,19 +247,17 @@ export function useFileProcessing() {
   );
 
   const handleUpload = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (!e.target.files?.[0]) return;
+    async (file: File, settings: PreOcrSettings) => {
       setLoading(true);
       setIsOverlayOpen(true);
       setProgress(0);
       setLoadingMessage("uploading");
 
-      const file = e.target.files[0];
-      e.target.value = ""; // Reset input value to allow selecting same file again
       addLog(`Frontend: Started processing file ${file.name}`, "frontend");
 
       const formData = new FormData();
       formData.append("file", file);
+      if (settings.pages !== undefined) formData.append("pages", settings.pages);
 
       // Reset state for new upload
       clearLogs();

@@ -59,6 +59,14 @@ def test_saved_edits_come_back(client, sqlite_repo):
     assert client.get("/documents/job-2/edits").json() == NO_EDITS
 
 
+def test_page_numbers_can_be_higher_than_the_page_count(client):
+    """Selected pages keep their numbers: pages 5 and 9 are a 2-page document."""
+    edits = {"hidden_labels": [], "pages": {"9": EDITS["pages"]["1"]}}
+
+    assert client.put("/documents/job-1/edits", json=edits).status_code == 204
+    assert client.get("/documents/job-1/edits").json() == edits
+
+
 def test_saving_replaces_the_earlier_edits(client):
     client.put("/documents/job-1/edits", json=EDITS)
     client.put("/documents/job-1/edits", json=NO_EDITS)
@@ -101,7 +109,6 @@ def test_unknown_document_is_404(client):
     "pages",
     [
         {"0": {}},
-        {"3": {}},  # the document has two pages
         {"1": {"deleted_lines": [-1]}},
         {"1": {"lines": {"-1": "x"}}},
     ],

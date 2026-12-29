@@ -8,19 +8,22 @@ interface PdfExportDialogProps {
   isOpen: boolean;
   onClose: () => void;
   onExport: (options: ExportOptions) => Promise<void>;
-  totalPages: number;
+  /** Pages that can be exported, ascending; numbers may skip */
+  pageNumbers: number[];
 }
 
 export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
   isOpen,
   onClose,
   onExport,
-  totalPages,
+  pageNumbers,
 }) => {
-  const [range, setRange] = useState<[number, number]>([1, totalPages]);
+  const firstPage = pageNumbers[0];
+  const lastPage = pageNumbers[pageNumbers.length - 1];
+  const [range, setRange] = useState<[number, number]>([firstPage, lastPage]);
   const t = useMessages();
-  const [startInput, setStartInput] = useState<string>("1");
-  const [endInput, setEndInput] = useState<string>(totalPages.toString());
+  const [startInput, setStartInput] = useState<string>(firstPage.toString());
+  const [endInput, setEndInput] = useState<string>(lastPage.toString());
   const [includeChanges, setIncludeChanges] = useState(true);
   const [mergeHyphens, setMergeHyphens] = useState(true);
   const [dropPageMarks, setDropPageMarks] = useState(true);
@@ -39,8 +42,8 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
   const handleStartBlur = () => {
     if (isLoading) return;
     let val = parseInt(startInput);
-    if (isNaN(val)) val = 1;
-    val = Math.max(1, Math.min(val, range[1]));
+    if (isNaN(val)) val = firstPage;
+    val = Math.max(firstPage, Math.min(val, range[1]));
     setRange([val, range[1]]);
     setStartInput(val.toString());
   };
@@ -48,8 +51,8 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
   const handleEndBlur = () => {
     if (isLoading) return;
     let val = parseInt(endInput);
-    if (isNaN(val)) val = totalPages;
-    val = Math.max(range[0], Math.min(val, totalPages));
+    if (isNaN(val)) val = lastPage;
+    val = Math.max(range[0], Math.min(val, lastPage));
     setRange([range[0], val]);
     setEndInput(val.toString());
   };
@@ -62,6 +65,10 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
       handler();
     }
   };
+
+  const pageCount = pageNumbers.filter(
+    (page) => page >= range[0] && page <= range[1],
+  ).length;
 
   if (!isOpen) return null;
 
@@ -157,8 +164,8 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
 
           <div className="px-2">
             <DualRangeSlider
-              min={1}
-              max={totalPages}
+              min={firstPage}
+              max={lastPage}
               value={range}
               onChange={handleSliderChange}
               disabled={isLoading}
@@ -172,7 +179,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
               </label>
               <input
                 type="number"
-                min={1}
+                min={firstPage}
                 max={range[1]}
                 value={startInput}
                 onChange={(e) => setStartInput(e.target.value)}
@@ -189,7 +196,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
               <input
                 type="number"
                 min={range[0]}
-                max={totalPages}
+                max={lastPage}
                 value={endInput}
                 onChange={(e) => setEndInput(e.target.value)}
                 onBlur={handleEndBlur}
@@ -274,7 +281,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
             <button
               onClick={handleExport}
               className="btn btn-primary"
-              disabled={isLoading}
+              disabled={isLoading || pageCount === 0}
             >
               {isLoading ? (
                 <span className="loading loading-spinner loading-sm" />
@@ -283,7 +290,7 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
               )}
               {isLoading
                 ? t.export.preparing
-                : t.export.download(range[1] - range[0] + 1)}
+                : t.export.download(pageCount)}
             </button>
           </div>
         </div>

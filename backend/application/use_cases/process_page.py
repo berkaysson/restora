@@ -79,7 +79,8 @@ class ProcessPageUseCase:
 
         try:
             await self.logger.log(
-                f"ProcessPage: Starting page {page_number}/{document.total_pages} of job {job_id}",
+                f"ProcessPage: Starting page {page_number} of job {job_id} "
+                f"({document.total_pages} pages)",
                 "backend"
             )
 

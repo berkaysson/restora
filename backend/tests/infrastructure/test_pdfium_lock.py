@@ -94,14 +94,14 @@ def test_document_is_closed_when_page_is_out_of_range(probe, rasterizer, tmp_pat
     assert probe.active == 0
 
 
-def test_upload_page_count_uses_the_lock(probe, rasterizer, tmp_path):
+def test_upload_page_count_uses_the_lock(probe, rasterizer):
     from application.use_cases.upload_document import UploadDocumentUseCase
 
     use_case = UploadDocumentUseCase(None, None, None, rasterizer=rasterizer)
     with PDFIUM_LOCK:
         result = {}
         worker = threading.Thread(
-            target=lambda: result.setdefault("n", use_case._get_page_count(str(tmp_path / "a.pdf")))
+            target=lambda: result.setdefault("n", use_case._get_page_count(".pdf", b""))
         )
         worker.start()
         worker.join(timeout=0.2)

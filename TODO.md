@@ -14,7 +14,7 @@
 
 - [x] Store extracted text data in uploads folder as json
 - [x] Process each pages and store in database
-- [ ] Before uploading document lets open a modal to range between pages, to work with selected pages.
+- [x] Before uploading document lets open a modal to range between pages, to work with selected pages.
 - [ ] Splitting pages for books has two page in one page.
 
 ## Frontend & UI

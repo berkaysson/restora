@@ -20,6 +20,7 @@ from infrastructure.ocr.worker_package import (
 from infrastructure.logging.websocket_logger import WebSocketLogger
 from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
 from application.use_cases.upload_document import UploadDocumentUseCase
+from application.use_cases.inspect_document import InspectDocumentUseCase
 from application.use_cases.process_page import ProcessPageUseCase
 from application.use_cases.reprocess_document import ReprocessDocumentUseCase
 from application.use_cases.list_documents import ListDocumentsUseCase
@@ -126,6 +127,12 @@ def get_upload_use_case(
     rasterizer: PdfiumRasterizer = Depends(get_rasterizer),
 ) -> UploadDocumentUseCase:
     return UploadDocumentUseCase(repository, storage, task_queue, rasterizer=rasterizer)
+
+
+def get_inspect_document_use_case(
+    rasterizer: PdfiumRasterizer = Depends(get_rasterizer),
+) -> InspectDocumentUseCase:
+    return InspectDocumentUseCase(rasterizer=rasterizer)
 
 
 def get_process_page_use_case(

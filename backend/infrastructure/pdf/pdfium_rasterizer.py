@@ -1,6 +1,7 @@
 import asyncio
 import os
 import threading
+from typing import Union
 
 import pypdfium2 as pdfium
 
@@ -20,9 +21,9 @@ class PdfiumRasterizer(IPageRasterizer):
         self.logger = logger
         self.scale = scale
 
-    def count_pages(self, document_path: str) -> int:
+    def count_pages(self, document: Union[str, bytes]) -> int:
         with PDFIUM_LOCK:
-            pdf = pdfium.PdfDocument(document_path)
+            pdf = pdfium.PdfDocument(document)
             try:
                 return len(pdf)
             finally:

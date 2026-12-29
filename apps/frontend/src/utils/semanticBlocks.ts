@@ -105,9 +105,13 @@ export const buildSemanticBlocks = (
   const blocks: SemanticBlock[] = [];
   // Footnotes and captions can interrupt a paragraph, so they don't count
   let last: SemanticBlock | undefined;
+  let previousPage: number | undefined;
 
   for (const page of pages) {
     const pageNumber = page.page_number ?? 1;
+    // Pages may have been skipped at upload: nothing goes on across the gap
+    if (previousPage !== undefined && pageNumber !== previousPage + 1) last = undefined;
+    previousPage = pageNumber;
     if (!dropPageMarks) {
       last = { kind: "pageStart", pageNumber, text: "" };
       blocks.push(last);
