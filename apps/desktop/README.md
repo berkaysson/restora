@@ -20,7 +20,9 @@ Where files are:
 
 The installed app picks the worker package for the graphics card from
 `backend/infrastructure/ocr/worker_packages.json`: ROCm for a Radeon RX 9060
-(XT), else CPU. A broken download continues where it stopped, also after a
+(XT), else CPU. Nothing is downloaded before the user agrees: until the worker
+and the models are there, the window shows only the setup
+(`apps/frontend/src/components/SetupScreen.tsx`). A broken download continues where it stopped, also after a
 restart. Uninstalling removes the worker and models; documents only if
 "delete application data" is ticked (`src-tauri/nsis/hooks.nsh`).
 
@@ -47,7 +49,7 @@ npm run build                              # installer: src-tauri/target/release
 ## Testing the installer
 
 `sandbox/run.ps1` installs the built setup in Windows Sandbox, a clean Windows
-that is thrown away afterwards: install, first start, OCR of a page, restart,
+that is thrown away afterwards: install, first start and its download, OCR of a page, restart,
 uninstall (documents stay), reinstall, uninstall with documents. This
 computer's own Restora is not touched.
 

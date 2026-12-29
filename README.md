@@ -20,8 +20,8 @@ leave the machine.
 ## Installing (Windows)
 
 `npm run build` in [`apps/desktop`](apps/desktop/README.md) makes the installer. On first start the app
-downloads the OCR engine (0.2 GB for the CPU, 1 GB for the GPU) and its models (3 GB); after
-that it works offline.
+asks before it downloads the OCR engine (0.2 GB for the CPU, 1 GB for the GPU) and its models
+(3 GB), and shows the progress; after that it works offline.
 
 ## Structure
 
