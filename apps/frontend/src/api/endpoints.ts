@@ -13,6 +13,7 @@ export const ENDPOINTS = {
   },
 
   OCR: {
+    SETUP: "/api/v2/ocr/setup",
     UPLOAD: "/api/v2/ocr/upload",
     LIST_UPLOADS: "/api/v2/ocr/list-uploads",
     DELETE_UPLOAD: (jobId: string) => `/api/v2/ocr/delete-upload/${jobId}`,

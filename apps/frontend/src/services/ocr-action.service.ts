@@ -9,6 +9,14 @@ import type { DocumentDTO } from "../api/types";
  */
 export class OcrActionService extends BaseService {
   /**
+   * Agree to download the OCR engine and its models (or try again).
+   * The engine status stream reports the progress.
+   */
+  public static async approveSetup(): Promise<AxiosResponse<unknown>> {
+    return this.post<unknown>(ENDPOINTS.OCR.SETUP);
+  }
+
+  /**
    * Upload and process a document
    * @param data FormData containing the file
    */

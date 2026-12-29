@@ -44,12 +44,27 @@ export interface DocumentDTO {
   updated_at: string;
 }
 
+/** What the first start of the desktop app has to download before OCR works */
+export interface OcrSetupDTO {
+  total_bytes: number;
+  done_bytes: number;
+  /** Free disk space needed from here on */
+  disk_bytes: number;
+  /** OCR will run on the graphics card; else on the (slow) processor */
+  gpu: boolean;
+  /** Why the last try failed */
+  error: "network" | "space" | "damaged" | "other" | null;
+  error_detail: string | null;
+}
+
 /** State of the OCR engine; device fields are null unless it is ready */
 export interface OcrEngineStatusDTO {
-  state: "downloading" | "starting" | "ready" | "stopped";
+  state: "setup_required" | "downloading" | "starting" | "ready" | "stopped";
   /** While downloading: the OCR program or its models, and whole percent done */
   download: "engine" | "models" | null;
   progress: number | null;
+  /** Until OCR has been set up; "setup_required" waits for the user */
+  setup: OcrSetupDTO | null;
   accelerator: "cpu" | "gpu" | null;
   device_name: string | null;
 }
