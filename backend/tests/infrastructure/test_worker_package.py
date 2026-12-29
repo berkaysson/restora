@@ -192,7 +192,8 @@ def test_tells_what_is_missing(server, tmp_path):
     (cache / "text/1").mkdir(parents=True)
     (cache / "text/1/model.part").write_bytes(bytes(200))
     setup = installer.missing()
-    assert (setup.total_bytes, setup.done_bytes, setup.disk_bytes) == (1_500, 200, 1_300)
+    assert (setup.total_bytes, setup.done_bytes) == (size + 1_500, size + 200)
+    assert setup.disk_bytes == 1_300
 
     for model in models:
         folder = cache / model.path

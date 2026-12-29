@@ -154,13 +154,16 @@ class WorkerInstaller:
         models = [m for m in self._models if not m.is_complete(self._models_folder)]
         models_size = sum(m.size for m in models)
         models_done = sum(m.downloaded(self._models_folder) for m in models)
-        package_size = package_done = unpacked = 0
+        # An installed worker counts as done, so that a setup that goes on after a
+        # restart shows the same progress.
+        package_size = package_done = self._package.size if models else 0
+        unpacked = 0
         if not (self._folder / self._package.id / EXE_NAME).exists():
             package_size = self._package.size
             unpacked = self._package.installed_size
             archive = self._archive()
-            if archive.exists():
-                package_done = min(archive.stat().st_size, package_size)
+            have = archive.stat().st_size if archive.exists() else 0
+            package_done = min(have, package_size)
         if not package_size and not models:
             return None
         return OcrSetup(
