@@ -8,14 +8,12 @@
 - [ ] Implement dewarping algorithm in engine/preprocessor.py to straighten curved lines from physical book scans for accurate OCR.
 - [x] *** Integrate Surya OCR reading order detection in engine/ocr.py to ensure logical text flow (columns, footnotes) for read-aloud.
 - [x] Repair line-end hyphenation in the semantic PDF export for seamless audio playback (no ligatures found in the OCR output).
-- [ ] Auto-strip low-confidence OCR blocks marked as noise in backend/app/routers/ocr.py to reduce manual cleanup.
 - [x] For multi page documents we should inform user about which page is being processed.
 
 ## Database & Storage
 
 - [x] Store extracted text data in uploads folder as json
 - [x] Process each pages and store in database
-- [ ] Add "cleaned_text" column in restora.db to store post-processed text separately while preserving original OCR output.
 - [ ] Before uploading document lets open a modal to range between pages, to work with selected pages.
 - [ ] Splitting pages for books has two page in one page.
 
