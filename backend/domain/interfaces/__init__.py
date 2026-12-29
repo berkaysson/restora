@@ -115,6 +115,11 @@ class IOCREngine(ABC):
         """Current state and device; never starts the engine."""
         pass
 
+    @abstractmethod
+    def approve_setup(self) -> None:
+        """The user agrees to download what OCR needs. Also tries again after a failure."""
+        pass
+
 class ITaskQueue(ABC):
     @abstractmethod
     async def enqueue_page(self, job_id: str, page_number: int, file_path: str) -> None:

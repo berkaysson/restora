@@ -9,6 +9,9 @@ GPU.
 - **Start:** :meth:`WorkerOcrEngine.start` launches the worker, sends
   ``initialize`` (loads the models, takes seconds) and asks ``capabilities``
   (batch limit, device), which the host sizes its queue by.
+- **Setup:** with an ``installer`` whose downloads are missing, ``start`` waits
+  for :meth:`WorkerOcrEngine.approve_setup` and, after a failure, for the next
+  one. Pages wait in the queue until then.
 - **Crash:** when the worker exits, every request in flight fails with
   :class:`WorkerCrashed`. The page is retried once on a fresh worker; a page
   that crashes that one too fails. Restarts are rate limited so a broken
@@ -37,12 +40,13 @@ import sys
 import threading
 import time
 from collections import deque
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable, Dict, Optional, Sequence, Tuple
 
 from domain.interfaces import ILogger, IOCREngine
 from domain.value_objects.ocr_capabilities import OcrCapabilities
-from domain.value_objects.ocr_engine_status import OcrEngineStatus
+from domain.value_objects.ocr_engine_status import OcrEngineStatus, OcrSetup
 from domain.value_objects.ocr_result import LayoutData, OCRResult, average_line_confidence
 from infrastructure.exceptions import OCREngineException
 from infrastructure.ocr.worker_package import WorkerInstaller
@@ -321,24 +325,68 @@ class WorkerOcrEngine(IOCREngine):
         self._capabilities: Optional[OcrCapabilities] = None
         #: What is being downloaded and how far it is, in percent.
         self._download: Optional[Tuple[str, int]] = None
+        #: What the user has to agree to first; None once OCR has been set up.
+        self._setup: Optional[OcrSetup] = installer.missing() if installer else None
+        self._setup_approved = asyncio.Event()
+        self._setting_up = False
 
     # -- lifecycle -------------------------------------------------------------
 
     async def start(self) -> bool:
         """Start the worker and load the models. Returns whether they loaded.
 
+        If something has to be downloaded for that, it first waits for the user.
+
         A failure is logged, not raised: the backend still serves documents,
         and pages fail until a later attempt succeeds.
         """
         self._stopping = False
         try:
-            await self._ensure_worker()
+            if self._setup is not None:
+                await self._set_up()
+            else:
+                await self._ensure_worker()
         except OCREngineException:
             return False
         finally:
             if self._monitor is None:
                 self._monitor = asyncio.create_task(self._watch_health())
         return True
+
+    def approve_setup(self) -> None:
+        if self._setup is not None and not self._setting_up:
+            self._setup_approved.set()
+
+    async def _set_up(self) -> None:
+        """Download and start OCR whenever the user says so, until it has worked."""
+        while self._setup is not None:
+            await self._setup_approved.wait()
+            self._setup_approved.clear()
+            self._starts.clear()  # the user decides how often, not the restart limit
+            self._setup = replace(self._setup, error=None, error_detail=None)
+            self._setting_up = True
+            try:
+                await self._ensure_worker()
+                self._setup = None
+            except OCREngineException as error:
+                self._setup = self._failed_setup(error)
+            finally:
+                self._setting_up = False
+
+    def _failed_setup(self, error: OCREngineException) -> OcrSetup:
+        missing = self._installer.missing()
+        reason = error.reason
+        if isinstance(error, WorkerError) and missing is not None:
+            reason = "network"  # the worker only says that it has no models
+        left = missing.total_bytes - missing.done_bytes if missing else 0
+        return replace(
+            self._setup,
+            # The total stays, so that the progress does not jump.
+            done_bytes=self._setup.total_bytes - left,
+            disk_bytes=missing.disk_bytes if missing else 0,
+            error=reason,
+            error_detail=str(error),
+        )
 
     async def stop(self) -> None:
         self._stopping = True
@@ -366,6 +414,8 @@ class WorkerOcrEngine(IOCREngine):
                 return worker
             if self._stopping:
                 raise OCREngineException("OCR engine is shutting down")
+            if self._setup is not None and not self._setting_up:
+                raise OCREngineException("OCR has not been set up yet")
             if self._starting is None:
                 self._starting = asyncio.ensure_future(self._start_worker())
                 self._starting.add_done_callback(self._start_finished)
@@ -454,6 +504,10 @@ class WorkerOcrEngine(IOCREngine):
 
     def _set_download(self, what: str, done: int, total: int) -> None:
         self._download = (what, 100 * done // max(total, 1))
+        if self._setup is not None:
+            # The models come last, so everything before them is there.
+            before = self._setup.total_bytes - total if what == "models" else 0
+            self._setup = replace(self._setup, done_bytes=max(before + done, 0))
 
     def _worker_exited(self, worker: WorkerProcess, code: Optional[int]) -> None:
         # A worker we killed after a failed start, or during shutdown, is expected to go.
@@ -498,12 +552,14 @@ class WorkerOcrEngine(IOCREngine):
     def status(self) -> OcrEngineStatus:
         if self._ready and self._worker is not None and not self._worker.exited:
             return OcrEngineStatus("ready", self.device)
+        if self._setup is not None and not self._setting_up:
+            return OcrEngineStatus("setup_required", setup=self._setup)
         if self._starting is not None:
             if self._download is not None:
                 what, progress = self._download
-                return OcrEngineStatus("downloading", download=what, progress=progress)
-            return OcrEngineStatus("starting")
-        return OcrEngineStatus("stopped")
+                return OcrEngineStatus("downloading", download=what, progress=progress, setup=self._setup)
+            return OcrEngineStatus("starting", setup=self._setup)
+        return OcrEngineStatus("stopped", setup=self._setup)
 
     # -- OCR -------------------------------------------------------------------
 

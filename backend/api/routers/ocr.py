@@ -5,8 +5,10 @@ from application.use_cases.reprocess_document import ReprocessDocumentUseCase
 from application.use_cases.list_documents import ListDocumentsUseCase
 from application.use_cases.delete_document import DeleteDocumentUseCase
 from application.use_cases.cancel_document import CancelDocumentUseCase
+from application.use_cases.approve_ocr_setup import ApproveOcrSetupUseCase
 from application.dto.document_dto import DocumentDTO
 from api.dependencies import (
+    get_approve_ocr_setup_use_case,
     get_upload_use_case,
     get_reprocess_document_use_case,
     get_list_documents_use_case,
@@ -33,6 +35,16 @@ async def upload_document(
         raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Yükleme hatası: {str(e)}") from e
+
+@router.post("/setup", status_code=202)
+async def approve_setup(
+    use_case: ApproveOcrSetupUseCase = Depends(get_approve_ocr_setup_use_case)
+):
+    """
+    Kullanıcının onayıyla OCR motorunu ve modellerini indirmeye başlar.
+    İlerleme /ws/engine üzerinden bildirilir.
+    """
+    use_case.execute()
 
 @router.get("/list-uploads", response_model=List[DocumentDTO])
 async def list_uploads(

@@ -169,6 +169,7 @@ class FakeOCREngine(IOCREngine):
         self.error = error
         self.before_return = before_return
         self.calls: List[str] = []
+        self.setup_approved = False
 
     async def process_page(self, image_path: str) -> Tuple[str, OCRResult, LayoutData]:
         self.calls.append(image_path)
@@ -184,3 +185,6 @@ class FakeOCREngine(IOCREngine):
 
     def status(self) -> OcrEngineStatus:
         return OcrEngineStatus("ready", "cpu")
+
+    def approve_setup(self) -> None:
+        self.setup_approved = True

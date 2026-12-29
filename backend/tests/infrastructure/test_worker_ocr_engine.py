@@ -11,7 +11,7 @@ import pytest
 
 from infrastructure.exceptions import OCREngineException
 from domain.value_objects.ocr_capabilities import OcrCapabilities
-from domain.value_objects.ocr_engine_status import OcrEngineStatus
+from domain.value_objects.ocr_engine_status import OcrEngineStatus, OcrSetup
 from infrastructure.ocr import worker_ocr_engine
 from infrastructure.ocr.worker_ocr_engine import (
     WorkerOcrEngine,
@@ -343,17 +343,22 @@ def test_status_shows_the_model_download(make_engine, monkeypatch):
     assert seen[-1].state == "starting"  # loading after the download
 
 
+class NothingMissing:
+    def missing(self):
+        return None
+
+    def cancel(self):
+        pass
+
+
 def test_the_worker_is_installed_first(make_engine, tmp_path):
     exe = tmp_path / "surya-worker.exe"
 
-    class Installer:
+    class Installer(NothingMissing):
         def install(self, on_progress):
             on_progress(1, 2)
             time.sleep(0.1)
             return exe
-
-        def cancel(self):
-            pass
 
     engine = make_engine(installer=Installer())
     seen, started = _statuses_during_start(engine)
@@ -363,13 +368,125 @@ def test_the_worker_is_installed_first(make_engine, tmp_path):
 
 
 def test_a_failed_install_is_reported(make_engine, logger):
-    class Installer:
+    class Installer(NothingMissing):
         def install(self, on_progress):
             raise PackageError("no connection")
-
-        def cancel(self):
-            pass
 
     _, started = _statuses_during_start(make_engine(installer=Installer()))
     assert not started
     assert any("no connection" in message for message in messages(logger))
+
+
+SETUP = OcrSetup(total_bytes=400, done_bytes=0, disk_bytes=900, gpu=True)
+
+
+class FirstStart:
+    """An installer that has everything to download; ``results`` of each install()."""
+
+    def __init__(self, exe=None, results=()):
+        self.exe, self.results = exe, list(results)
+        self.installs = 0
+        self.left = SETUP
+
+    def missing(self):
+        return self.left
+
+    def install(self, on_progress):
+        self.installs += 1
+        result = self.results.pop(0) if self.results else None
+        if result:
+            raise result
+        on_progress(100, 100)
+        self.left = None
+        return self.exe
+
+    def cancel(self):
+        pass
+
+
+async def _until(condition):
+    for _ in range(1000):
+        if condition():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("did not happen")
+
+
+def test_nothing_is_downloaded_before_the_user_agrees(make_engine):
+    installer = FirstStart()
+
+    async def main():
+        engine = make_engine(installer=installer)
+        assert engine.status() == OcrEngineStatus("setup_required", setup=SETUP)
+        start = asyncio.ensure_future(engine.start())
+        await asyncio.sleep(0.1)
+        assert not start.done() and installer.installs == 0
+        with pytest.raises(OCREngineException, match="not been set up"):
+            await engine.process_page("page.png")
+        assert installer.installs == 0
+        start.cancel()  # the app is closed
+        await engine.stop()
+
+    asyncio.run(main())
+
+
+def test_setup_runs_once_approved_and_can_be_tried_again(make_engine, monkeypatch):
+    monkeypatch.setattr(worker_ocr_engine, "DOWNLOAD_POLL_INTERVAL", 0.05)
+    failures = [PackageError("no connection", reason="network")] * 5  # more than max_starts
+    installer = FirstStart(results=failures)
+
+    async def main():
+        engine = make_engine(installer=installer, download=True)
+        fake_worker = engine._command, engine._cwd
+        install = engine._install
+
+        async def install_fake():
+            await install()
+            engine._command, engine._cwd = fake_worker
+
+        installer.exe = Path("surya-worker.exe")
+        engine._install = install_fake
+        start = asyncio.ensure_future(engine.start())
+        for attempt in range(1, 6):
+            engine.approve_setup()
+            await _until(lambda: installer.installs == attempt and engine.status().setup.error)
+            status = engine.status()
+            assert status.state == "setup_required"
+            assert (status.setup.error, status.setup.error_detail) == ("network", "no connection")
+        engine.approve_setup()
+        seen = []
+        while not start.done():
+            seen.append(engine.status())
+            await asyncio.sleep(0.01)
+        assert start.result()
+        assert engine.status() == OcrEngineStatus("ready", "fake")
+        await engine.stop()
+        return seen
+
+    seen = asyncio.run(main())
+    # The fake worker has 1000 of 4000 bytes; the total is the setup's.
+    downloading = [s for s in seen if s.download == "models"]
+    assert downloading and all(s.setup.error is None for s in downloading)
+    assert all(s.setup is not None for s in seen)
+
+
+def test_missing_models_are_a_network_error(make_engine):
+    async def main():
+        installer = FirstStart()
+        engine = make_engine(installer=installer, init_fail=True)
+        command, cwd = engine._command, engine._cwd
+
+        async def install():  # the worker is there, but not its models
+            installer.left = OcrSetup(total_bytes=300, done_bytes=50, disk_bytes=250, gpu=True)
+            engine._command, engine._cwd = command, cwd
+
+        engine._install = install
+        start = asyncio.ensure_future(engine.start())
+        engine.approve_setup()
+        await _until(lambda: engine.status().setup.error)
+        setup = engine.status().setup
+        assert (setup.error, setup.done_bytes, setup.total_bytes) == ("network", 150, 400)
+        start.cancel()
+        await engine.stop()
+
+    asyncio.run(main())

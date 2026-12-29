@@ -17,5 +17,19 @@
       "installed_size": 2580905008,
       "sha256": "683ed4957c70c421a3cb1f0b0961a09d5c03b4efd725d01cf6ee6b92f73d5011"
     }
+  ],
+  "models": [
+    {
+      "path": "layout/2025_09_23",
+      "size": 1445594819
+    },
+    {
+      "path": "text_detection/2025_05_07",
+      "size": 76939626
+    },
+    {
+      "path": "text_recognition/2025_09_23",
+      "size": 1439035487
+    }
   ]
 }

@@ -1,9 +1,10 @@
-"""Install the packaged OCR worker (surya-worker.exe) on first use.
+"""Install the packaged OCR worker (surya-worker.exe) once the user agrees.
 
 The package contains a torch build for one kind of hardware and weighs up to
 2.5 GB, so it is not part of the installer: the app downloads the one for this
 machine. ``worker_packages.json`` lists them; ``workers/surya/pack.py`` makes
-the archives and fills it in.
+the archives and fills it in. It also lists the models, which the worker
+downloads itself, so that the app can say beforehand how much is missing.
 """
 
 import ctypes
@@ -21,8 +22,9 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple
 
+from domain.value_objects.ocr_engine_status import OcrSetup
 from infrastructure.exceptions import OCREngineException
 
 log = logging.getLogger(__name__)
@@ -44,6 +46,10 @@ Progress = Callable[[int, int], None]
 class PackageError(OCREngineException):
     """The OCR package could not be installed."""
 
+    def __init__(self, message: str, reason: str = "other"):
+        super().__init__(message)
+        self.reason = reason
+
 
 @dataclass(frozen=True)
 class WorkerPackage:
@@ -56,11 +62,33 @@ class WorkerPackage:
     sha256: str
 
 
-def read_package_list(path: Path = PACKAGE_LIST) -> Tuple[str, List[WorkerPackage]]:
-    """The address of the archives' folder, and the packages."""
+@dataclass(frozen=True)
+class ModelFolder:
+    """One of Surya's checkpoints, as workers/surya/restora_surya/download.py stores it."""
+
+    path: str
+    size: int
+
+    def is_complete(self, cache: Path) -> bool:
+        folder = cache / self.path
+        try:
+            manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+            return all((folder / name).exists() for name in manifest["files"])
+        except (OSError, ValueError, KeyError):
+            return False
+
+    def downloaded(self, cache: Path) -> int:
+        files = (cache / self.path).glob("*")
+        return min(sum(file.stat().st_size for file in files if file.is_file()), self.size)
+
+
+def read_package_list(
+    path: Path = PACKAGE_LIST,
+) -> Tuple[str, List[WorkerPackage], List[ModelFolder]]:
+    """The address of the archives' folder, the packages, and the models."""
     data = json.loads(path.read_text(encoding="utf-8"))
     packages = [WorkerPackage(**{**entry, "gpus": tuple(entry["gpus"])}) for entry in data["packages"]]
-    return data["url"], packages
+    return data["url"], packages, [ModelFolder(**entry) for entry in data["models"]]
 
 
 def installed_gpus() -> List[str]:
@@ -102,15 +130,49 @@ def choose_package(packages: Sequence[WorkerPackage], gpus: Sequence[str]) -> Wo
 class WorkerInstaller:
     """Keeps one unpacked worker package in ``folder``."""
 
-    def __init__(self, folder: Path, url: str, package: WorkerPackage):
+    def __init__(
+        self,
+        folder: Path,
+        url: str,
+        package: WorkerPackage,
+        models: Sequence[ModelFolder] = (),
+        models_folder: Path = Path(),
+    ):
         self._folder = Path(folder)
         self._url = f"{url.rstrip('/')}/{package.id}.zip"
         self._package = package
+        self._models = models
+        self._models_folder = Path(models_folder)
         self._cancelled = threading.Event()
 
     def cancel(self) -> None:
         """Make a running :meth:`install` stop soon; what it has stays for the next try."""
         self._cancelled.set()
+
+    def missing(self) -> Optional[OcrSetup]:
+        """What still has to be downloaded, models included; None: nothing."""
+        models = [m for m in self._models if not m.is_complete(self._models_folder)]
+        models_size = sum(m.size for m in models)
+        models_done = sum(m.downloaded(self._models_folder) for m in models)
+        package_size = package_done = unpacked = 0
+        if not (self._folder / self._package.id / EXE_NAME).exists():
+            package_size = self._package.size
+            unpacked = self._package.installed_size
+            archive = self._archive()
+            if archive.exists():
+                package_done = min(archive.stat().st_size, package_size)
+        if not package_size and not models:
+            return None
+        return OcrSetup(
+            total_bytes=package_size + models_size,
+            done_bytes=package_done + models_done,
+            # The archive is deleted before the models are downloaded.
+            disk_bytes=unpacked + max(package_size - package_done, models_size - models_done),
+            gpu=bool(self._package.gpus),
+        )
+
+    def _archive(self) -> Path:
+        return self._folder / f"{self._package.id}.zip.part"
 
     def install(self, on_progress: Progress) -> Path:
         """Path of the worker exe; downloads and unpacks the package if needed.
@@ -123,12 +185,12 @@ class WorkerInstaller:
         """
         self._cancelled.clear()
         target = self._folder / self._package.id
-        if (target / EXE_NAME).exists():
-            return target / EXE_NAME
-        archive = self._folder / f"{self._package.id}.zip.part"
+        archive = self._archive()
         try:
             self._folder.mkdir(parents=True, exist_ok=True)
-            self._check_space(archive)
+            self._check_space()
+            if (target / EXE_NAME).exists():
+                return target / EXE_NAME
             self._download(archive, on_progress)
             self._unpack(archive, target)
         except (OSError, http.client.HTTPException, zipfile.BadZipFile) as error:
@@ -136,14 +198,15 @@ class WorkerInstaller:
         self._remove_all_but(target)
         return target / EXE_NAME
 
-    def _check_space(self, archive: Path) -> None:
-        have = archive.stat().st_size if archive.exists() else 0
-        needed = self._package.size - have + self._package.installed_size
+    def _check_space(self) -> None:
+        missing = self.missing()
+        needed = missing.disk_bytes if missing else 0
         free = shutil.disk_usage(self._folder).free
         if free < needed:
             raise PackageError(
-                f"Not enough disk space for the OCR package: {needed / 1e9:.1f} GB needed, "
-                f"{free / 1e9:.1f} GB free"
+                f"Not enough disk space for OCR: {needed / 1e9:.1f} GB needed, "
+                f"{free / 1e9:.1f} GB free",
+                reason="space",
             )
 
     def _stop_if_cancelled(self) -> None:
@@ -157,7 +220,9 @@ class WorkerInstaller:
                 break
             except (OSError, http.client.HTTPException) as error:
                 if attempt == ATTEMPTS:
-                    raise
+                    raise PackageError(
+                        f"OCR package could not be downloaded: {error}", reason="network"
+                    ) from error
                 log.warning("Download interrupted (%s); trying again", error)
                 self._cancelled.wait(RETRY_DELAY * attempt)
                 self._stop_if_cancelled()
@@ -167,13 +232,15 @@ class WorkerInstaller:
                 digest.update(chunk)
         if digest.hexdigest() != self._package.sha256:
             archive.unlink()  # continuing would keep the damage
-            raise PackageError("The downloaded OCR package is damaged")
+            raise PackageError("The downloaded OCR package is damaged", reason="damaged")
 
     def _download_rest(self, archive: Path, on_progress: Progress) -> None:
         size = self._package.size
         have = archive.stat().st_size if archive.exists() else 0
         if have > size:
             have = 0
+        if have:
+            on_progress(have, size)
         if have < size:
             request = urllib.request.Request(self._url)
             if have:
