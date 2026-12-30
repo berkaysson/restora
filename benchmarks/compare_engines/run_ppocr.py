@@ -23,10 +23,14 @@ from usage import process_usage
 REC_BATCH = 8
 REC_WIDTHS = (320, 480, 640, 800, 960, 1280, 1920, 3200)
 DET_STEP = 256
+#: Letters of Turkish and English text; the models know many more (ū, ł, ș ...)
+TR_EN = {chr(i) for i in range(32, 127)} | set("ığşİçöüĞŞÇÖÜâîûÂÎÛ“”’‘—–…©•°€")
 
 
 class PPOcr:
-    def __init__(self, models: Path, size: str, device: str) -> None:
+    def __init__(self, models: Path, size: str, device: str, rec: str = "", tr_en: bool = False) -> None:
+        rec = rec or f"PP-OCRv6_{size}_rec_onnx"
+
         def session(name: str) -> ort.InferenceSession:
             options = ort.SessionOptions()
             providers = ["CPUExecutionProvider"]
@@ -42,13 +46,14 @@ class PPOcr:
             return yaml.load((models / name / "inference.yml").read_text("utf-8"), yaml.BaseLoader)
 
         self.det = session(f"PP-OCRv6_{size}_det_onnx")
-        self.rec = session(f"PP-OCRv6_{size}_rec_onnx")
+        self.rec = session(rec)
         self.layout = session("PP-DocLayoutV3_onnx")
         post = config(f"PP-OCRv6_{size}_det_onnx")["PostProcess"]
         self.thresh = float(post["thresh"])
         self.box_thresh = float(post["box_thresh"])
         self.unclip = float(post["unclip_ratio"])
-        self.chars = ["", *config(f"PP-OCRv6_{size}_rec_onnx")["PostProcess"]["character_dict"], " "]
+        self.chars = ["", *config(rec)["PostProcess"]["character_dict"], " "]
+        self.banned = np.array([tr_en and c != "" and c not in TR_EN for c in self.chars])
         self.labels = config("PP-DocLayoutV3_onnx")["label_list"]
 
     def warm_up(self) -> None:
@@ -109,6 +114,8 @@ class PPOcr:
                     resized = cv2.resize(crops[index], (width, 48)).astype(np.float32)
                     x[row, :, :, :width] = resized.transpose(2, 0, 1) / 127.5 - 1
                 probs = self.rec.run(None, {"x": x})[0]
+                if self.banned.any():
+                    probs = np.where(self.banned, 0, probs)
                 ids, scores = probs.argmax(2), probs.max(2)
                 for row, (index, _) in enumerate(part):
                     keep = (ids[row] != 0) & np.insert(ids[row][1:] != ids[row][:-1], 0, True)
@@ -150,11 +157,13 @@ def main() -> None:
     parser.add_argument("pages", type=Path, nargs="+")
     parser.add_argument("--size", choices=("small", "medium"), default="medium")
     parser.add_argument("--device", choices=("gpu", "cpu"), default="gpu")
+    parser.add_argument("--rec", default="", help="another recognition model folder, e.g. latin_PP-OCRv5_mobile_rec_onnx")
+    parser.add_argument("--tr-en", action="store_true", help="read only Turkish and English letters")
     args = parser.parse_args()
     start = time.perf_counter()
-    engine = PPOcr(args.models, args.size, args.device)
+    engine = PPOcr(args.models, args.size, args.device, args.rec, args.tr_en)
     engine.warm_up()
-    result = {"engine": f"ppocrv6-{args.size}-{args.device}", "startup": time.perf_counter() - start, "pages": {}}
+    result = {"engine": f"ppocrv6-{args.size}-{args.device}" + (f"+{args.rec}" if args.rec else "") + ("+tr-en" if args.tr_en else ""), "startup": time.perf_counter() - start, "pages": {}}
     for page in args.pages:
         image = cv2.imdecode(np.fromfile(page, np.uint8), cv2.IMREAD_COLOR)
         result["pages"][page.stem] = engine.read(image)

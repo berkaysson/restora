@@ -36,6 +36,25 @@ small %0,18 / %1,0. 18 px'te medium %0,71 / %4,6.
 - İki sütunlu sayfalarda okuma sırası Surya ile aynı; dipnot, başlık ve sayfa no ayrılıyor.
 - Boş sayfada Surya 4, medium 1 kelime uydurdu; small hiç uydurmadı.
 
+## Latin okuma modeli (`latin_PP-OCRv5_mobile_rec`, 8 MB)
+
+PP-OCRv6 small satır bulma + Latin okuma + "yalnızca Türkçe/İngilizce harfler"
+(`--rec latin_PP-OCRv5_mobile_rec_onnx --tr-en`), 3× ölçek:
+
+| | Değer |
+|---|---:|
+| Türkçe karakter / kelime hatası (aynı 3 sayfa) | %1,71 / %9,3 |
+| Harf sınırlaması olmadan | %2,42 / %12,7 |
+| ı ile i aynı sayılırsa kelime hatası | %6,1 (Surya %3,0) |
+| Temiz baskı, 18 / 28 / 40 px, kelime hatası | %1,7 / %1,1 / %1,0 |
+| Türkçe / yoğun İngilizce sayfa, GPU | 0,39 sn / 1,24 sn |
+| Türkçe (4 sayfa) / yoğun İngilizce (1 sayfa), CPU | 1,7-4,0 sn / 10 sn |
+| VRAM | 2,9 GB |
+
+`ğ→g` hatası neredeyse bitti; kalanların çoğu `i↔ı` ve `rı→n`. Büyütme (4×, 6×)
+ve medium satır bulma ek kazanç vermedi. İngilizcede PP-OCRv6'dan biraz kötü
+(iki sayfada Surya'dan ~30 kelime fark). Toplam model boyutu ~150 MB.
+
 ## Sınırlar
 
 Türkçe doğruluk tek bir kitabın 3 sayfasından; yüksek çözünürlüklü gerçek
