@@ -340,7 +340,10 @@ def test_status_shows_the_model_download(make_engine, monkeypatch):
     seen, started = _statuses_during_start(make_engine(download=True))
     assert started
     assert OcrEngineStatus("downloading", download="models", progress=25) in seen
-    assert seen[-1].state == "starting"  # loading after the download
+    states = [status.state for status in seen]
+    if states[-1] == "ready":  # the last look can come just after the start
+        states.pop()
+    assert states[-1] == "starting"  # loading after the download
 
 
 class NothingMissing:
@@ -467,7 +470,8 @@ def test_setup_runs_once_approved_and_can_be_tried_again(make_engine, monkeypatc
     # The fake worker has 1000 of 4000 bytes; the total is the setup's.
     downloading = [s for s in seen if s.download == "models"]
     assert downloading and all(s.setup.error is None for s in downloading)
-    assert all(s.setup is not None for s in seen)
+    # The setup screen stays until OCR is ready.
+    assert all(s.setup is not None for s in seen if s.state != "ready")
 
 
 def test_missing_models_are_a_network_error(make_engine):
