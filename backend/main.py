@@ -57,7 +57,8 @@ async def start_processing(ocr_engine, task_queue) -> None:
     """Load the OCR models, then let the queue work on the pages.
 
     Runs in the background: the API serves requests meanwhile, and pages
-    uploaded before the models are ready wait in the queue.
+    uploaded before the models are ready wait in the queue. On the first start of
+    the desktop app that includes the user agreeing to download OCR.
     """
     # OCR ayrı süreçte (workers/surya) çalışır; worker burada başlatılıp modelleri
     # yükler (Aşama 2.3). Başarısızsa motor kendisi loglar; sayfalar hata alır ve

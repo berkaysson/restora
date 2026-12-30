@@ -3,6 +3,7 @@ import { LayoutProvider } from "./context/LayoutContext";
 import { AnalysisProvider } from "./context/AnalysisContext";
 import { EditorProvider } from "./context/EditorContext";
 import { MainLayout } from "./components/MainLayout";
+import { SetupGate } from "./components/SetupGate";
 
 function App() {
   return (
@@ -10,7 +11,9 @@ function App() {
       <LayoutProvider>
         <AnalysisProvider>
           <EditorProvider>
-            <MainLayout />
+            <SetupGate>
+              <MainLayout />
+            </SetupGate>
           </EditorProvider>
         </AnalysisProvider>
       </LayoutProvider>

@@ -212,6 +212,13 @@ try {
     Check 'First start' -Required { Start-Restora 'first' }
     if (-not $ApiOnly) { Check 'Window opens' { Assert-WindowOpen } }
 
+    Check 'Nothing is downloaded before the user agrees' -Required {
+        $status = Wait-For 'The question' 30 { $now = Get-EngineStatus; if ($now.state -eq 'setup_required') { $now } }
+        $folder = if ($ApiOnly) { "$Work\local\worker" } else { "$InstallDir\worker" }
+        if (Test-Path "$folder\*") { throw "$folder is not empty" }
+        "$([math]::Round($status.setup.total_bytes / 1e9, 1)) GB"
+        $null = Invoke-RestMethod "$script:url/ocr/setup" -Method Post
+    }
     Check 'Upload a PDF while OCR is being set up' -Required {
         New-TestPdf $pdf
         $answer = curl.exe -sS --fail-with-body -F "file=@$pdf" "$script:url/ocr/upload"
@@ -223,6 +230,7 @@ try {
         # 40 minutes: the models may be downloaded.
         $status = Wait-For 'The OCR engine getting ready' 2400 {
             $now = Get-EngineStatus
+            if ($now.setup.error) { throw "Setup failed: $($now.setup.error) $($now.setup.error_detail)" }
             if ($now.state -eq 'stopped') { throw "The OCR engine stopped; see app-first.log" }
             if ($now.state -eq 'ready') { $now }
         }

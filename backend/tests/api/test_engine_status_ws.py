@@ -51,7 +51,7 @@ def test_only_changes_are_sent(monkeypatch):
     with pytest.raises(ConnectionError):
         asyncio.run(engine_status._send_changes(socket, GetOcrEngineStatusUseCase(engine)))
 
-    nothing = {"accelerator": None, "device_name": None, "download": None, "progress": None}
+    nothing = {"accelerator": None, "device_name": None, "download": None, "progress": None, "setup": None}
     assert socket.sent == [
         {**nothing, "state": "downloading", "download": "models", "progress": 40},
         {**nothing, "state": "starting"},

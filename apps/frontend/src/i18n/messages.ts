@@ -14,6 +14,38 @@ const en = {
     startingHint: "This may take a few seconds.",
   },
 
+  setup: {
+    title: "One step left",
+    intro:
+      "To read text, Restora needs its OCR engine and models. They are downloaded once and stay on this computer.",
+    downloadSize: "Download",
+    diskSpace: "Disk space needed",
+    runsOn: "OCR will run on",
+    gpu: "Graphics card (fast)",
+    cpu: "Processor (slower)",
+    gigabytes: (size: string) => `${size} GB`,
+    install: "Download and install",
+    resume: "Continue",
+    retry: "Try again",
+    resumeHint: (percent: number) =>
+      `${percent}% is already downloaded; it continues from there.`,
+    installing: "Setting up Restora",
+    downloadingEngine: "Downloading the OCR engine",
+    unpackingEngine: "Installing the OCR engine",
+    downloadingModels: "Downloading the OCR models",
+    preparing: "Preparing the OCR engine",
+    amount: (done: string, total: string) => `${done} of ${total} GB`,
+    keepOpen:
+      "You can keep using your computer. If you close Restora, it continues from here next time.",
+    errors: {
+      network:
+        "The download did not finish. Check your internet connection and try again.",
+      space: "There is not enough disk space. Free some up and try again.",
+      damaged: "The downloaded file was damaged. Try again.",
+      other: "OCR could not be set up. Try again.",
+    },
+  },
+
   header: {
     hide: "Hide header",
     show: "Show header",
@@ -266,6 +298,38 @@ const tr: Messages = {
     failedHint: "Uygulamayı kapatıp yeniden açmayı deneyin.",
     starting: "Restora hazırlanıyor",
     startingHint: "Bu birkaç saniye sürebilir.",
+  },
+
+  setup: {
+    title: "Son bir adım kaldı",
+    intro:
+      "Restora'nın metinleri okuyabilmesi için OCR motoru ve modelleri gerekiyor. Bir kez indirilir ve bu bilgisayarda kalır.",
+    downloadSize: "İndirme boyutu",
+    diskSpace: "Gereken disk alanı",
+    runsOn: "OCR'ın çalışacağı yer",
+    gpu: "Ekran kartı (hızlı)",
+    cpu: "İşlemci (daha yavaş)",
+    gigabytes: (size) => `${size} GB`,
+    install: "İndir ve kur",
+    resume: "Devam et",
+    retry: "Tekrar dene",
+    resumeHint: (percent) =>
+      `%${percent} indirildi, kaldığı yerden devam edecek.`,
+    installing: "Restora kuruluyor",
+    downloadingEngine: "OCR motoru indiriliyor",
+    unpackingEngine: "OCR motoru kuruluyor",
+    downloadingModels: "OCR modelleri indiriliyor",
+    preparing: "OCR motoru hazırlanıyor",
+    amount: (done, total) => `${done} / ${total} GB`,
+    keepOpen:
+      "Bu sırada bilgisayarınızı kullanabilirsiniz. Restora'yı kapatırsanız sonraki açılışta buradan devam eder.",
+    errors: {
+      network:
+        "İndirme tamamlanamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+      space: "Diskte yeterli yer yok. Yer açıp tekrar deneyin.",
+      damaged: "İndirilen dosya bozuk çıktı. Tekrar deneyin.",
+      other: "OCR kurulamadı. Tekrar deneyin.",
+    },
   },
 
   header: {

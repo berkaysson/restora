@@ -11,6 +11,7 @@ import pytest
 
 from infrastructure.ocr import worker_package
 from infrastructure.ocr.worker_package import (
+    ModelFolder,
     PackageError,
     WorkerInstaller,
     WorkerPackage,
@@ -101,10 +102,11 @@ def test_the_package_for_the_graphics_card_is_chosen_else_the_general_one():
 
 
 def test_the_published_list_has_a_package_for_any_machine():
-    url, packages = read_package_list()
+    url, packages, models = read_package_list()
     assert url.startswith("https://")
     assert choose_package(packages, []).gpus == ()
     assert all(re.fullmatch(r"[0-9a-f]{64}", package.sha256) for package in packages)
+    assert sum(model.size for model in models) > 2.9e9
 
 
 def test_installs_once_and_removes_older_packages(server, tmp_path):
@@ -156,8 +158,9 @@ def test_no_connection_and_no_space_are_package_errors(server, tmp_path, monkeyp
         _install(_installer(server, tmp_path, installed_size=10**18))
     installer = _installer(server, tmp_path)
     installer._url = "http://127.0.0.1:9/x.zip"
-    with pytest.raises(PackageError, match="could not be installed"):
+    with pytest.raises(PackageError, match="could not be downloaded") as error:
         _install(installer)
+    assert error.value.reason == "network"
 
 
 def test_cancelling_keeps_what_was_downloaded(server, tmp_path):
@@ -167,3 +170,35 @@ def test_cancelling_keeps_what_was_downloaded(server, tmp_path):
     assert (tmp_path / "surya-test-1.zip.part").stat().st_size > 0
     assert _install(installer)[0].exists()
     assert server.starts[1] > 0
+
+
+def test_tells_what_is_missing(server, tmp_path):
+    models = [ModelFolder("layout/1", 1_000), ModelFolder("text/1", 500)]
+    package = _installer(server, tmp_path)._package
+    cache = tmp_path / "models"
+    installer = WorkerInstaller(tmp_path / "worker", server.url, package, models, cache)
+
+    size = len(ARCHIVE)
+    setup = installer.missing()
+    assert (setup.total_bytes, setup.done_bytes) == (size + 1_500, 0)
+    assert setup.disk_bytes == 4_000_000 + size
+    assert not setup.gpu
+
+    (tmp_path / "worker").mkdir()
+    (tmp_path / "worker/surya-test-1.zip.part").write_bytes(ARCHIVE[:1_000])
+    assert installer.missing().done_bytes == 1_000
+
+    _install(installer)
+    (cache / "text/1").mkdir(parents=True)
+    (cache / "text/1/model.part").write_bytes(bytes(200))
+    setup = installer.missing()
+    assert (setup.total_bytes, setup.done_bytes) == (size + 1_500, size + 200)
+    assert setup.disk_bytes == 1_300
+
+    for model in models:
+        folder = cache / model.path
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "manifest.json").write_text('{"files": ["model"]}')
+        assert installer.missing() is not None  # the file itself is not there
+        (folder / "model").write_bytes(b"x")
+    assert installer.missing() is None

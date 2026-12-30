@@ -30,6 +30,7 @@ from application.use_cases.save_document_edits import SaveDocumentEditsUseCase
 from application.use_cases.delete_document import DeleteDocumentUseCase
 from application.use_cases.cancel_document import CancelDocumentUseCase
 from application.use_cases.get_ocr_engine_status import GetOcrEngineStatusUseCase
+from application.use_cases.approve_ocr_setup import ApproveOcrSetupUseCase
 from application.use_cases.ingest_external_log import IngestExternalLogUseCase
 from application.use_cases.recover_unfinished_pages import RecoverUnfinishedPagesUseCase
 
@@ -79,9 +80,16 @@ def _worker_installer() -> Optional[WorkerInstaller]:
     local_dir = os.environ.get(LOCAL_DIR_ENV)
     if not local_dir or os.environ.get(EXE_ENV):
         return None
-    url, packages = read_package_list()
+    url, packages, models = read_package_list()
     package = choose_package(packages, installed_gpus())
-    return WorkerInstaller(Path(local_dir) / "worker", os.environ.get(URL_ENV) or url, package)
+    return WorkerInstaller(
+        Path(local_dir) / "worker",
+        os.environ.get(URL_ENV) or url,
+        package,
+        models,
+        # Set by restora_api.py; the worker downloads the models into it.
+        Path(os.environ.get("MODEL_CACHE_DIR") or Path(local_dir) / "models"),
+    )
 
 
 def get_logger() -> WebSocketLogger:
@@ -218,6 +226,12 @@ def get_ocr_engine_status_use_case(
     ocr_engine: WorkerOcrEngine = Depends(get_ocr_engine),
 ) -> GetOcrEngineStatusUseCase:
     return GetOcrEngineStatusUseCase(ocr_engine)
+
+
+def get_approve_ocr_setup_use_case(
+    ocr_engine: WorkerOcrEngine = Depends(get_ocr_engine),
+) -> ApproveOcrSetupUseCase:
+    return ApproveOcrSetupUseCase(ocr_engine)
 
 
 def get_ingest_external_log_use_case(
