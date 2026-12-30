@@ -1,0 +1,8 @@
+# Fast OCR worker runtime (python -m restora_onnx).
+# DirectML: any DirectX 12 graphics card on Windows; no CUDA or ROCm needed.
+onnxruntime-directml==1.24.4
+numpy
+opencv-python-headless
+pillow
+pyyaml
+requests

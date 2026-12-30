@@ -12,6 +12,8 @@ requests by ``id``.
 Methods: ``capabilities``, ``initialize``, ``recognize_batch``, ``health``,
 ``shutdown``. End of stdin means the parent has gone away: the worker stops
 without waiting for work in flight.
+
+``workers/onnx`` runs the same loop with its own models and ocr modules.
 """
 
 import asyncio
@@ -79,16 +81,21 @@ class WorkerServer:
         models=default_models,
         ocr=default_ocr,
         device: Callable[[], Optional[str]] = _device,
+        engine: str = "surya",
+        engine_version: Callable[[], Optional[str]] = _engine_version,
     ):
         """
         Args:
             write: Writes one encoded response line (including the newline).
-            models, ocr, device: Replaceable for tests.
+            models, ocr, device, engine, engine_version: What reads the pages;
+                another worker or a test passes its own.
         """
         self._write = write
         self._models = models
         self._ocr = ocr
         self._device = device
+        self._engine = engine
+        self._engine_version = engine_version
         self._tasks: set = set()
         self._warm_up_task: Optional[asyncio.Task] = None
         self.stopping = asyncio.Event()
@@ -167,10 +174,10 @@ class WorkerServer:
         loaded = self._models.models_loaded()
         return {
             "protocol": PROTOCOL,
-            "engine": "surya",
-            "engine_version": _engine_version(),
+            "engine": self._engine,
+            "engine_version": self._engine_version(),
             "max_batch": self._ocr.OCR_BATCH_SIZE,
-            # Surya 0.17 recognition takes no language list: it reads any script.
+            # No engine takes a language list yet.
             "languages": None,
             "models_loaded": loaded,
             "device": self._device() if loaded else None,
@@ -178,10 +185,10 @@ class WorkerServer:
 
     async def initialize(self, params: dict) -> dict:
         if not await asyncio.to_thread(self._models.load_models):
-            raise RpcError(MODEL_LOAD_FAILED, "Surya models could not be loaded (see worker stderr)")
+            raise RpcError(MODEL_LOAD_FAILED, "The OCR models could not be loaded (see worker stderr)")
         device = self._device()
         # Not one of self._tasks: nobody waits for it, a shutdown least of all.
-        if self._warm_up_task is None and device and device.startswith("cuda"):
+        if self._warm_up_task is None and device and device != "cpu":
             self._warm_up_task = asyncio.create_task(self._warm_up())
         return {"models_loaded": True, "device": device}
 
@@ -233,7 +240,8 @@ async def serve(stdin: BinaryIO, stdout: BinaryIO, **server_options) -> int:
     """Read requests until ``shutdown`` or end of input. Returns the exit code.
 
     ``server_options`` go to :class:`WorkerServer` (``models``, ``ocr``,
-    ``device``): the backend's tests run this loop with a fake OCR.
+    ``device``, ``engine`` ...): ``workers/onnx`` and the backend's tests run
+    this loop with their own OCR.
     """
     loop = asyncio.get_running_loop()
     lines: asyncio.Queue = asyncio.Queue()

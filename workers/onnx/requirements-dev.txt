@@ -1,0 +1,5 @@
+# Tests; the engine tests are skipped without requirements.txt, and never load a model.
+pytest
+pillow
+jsonschema
+requests

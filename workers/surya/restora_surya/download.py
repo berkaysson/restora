@@ -56,7 +56,7 @@ def _fetch(session, url: str, target: Path, size: int, on_bytes: Callable[[int],
     os.replace(part, target)
 
 
-def _fetch_with_retries(session, url, target, size, on_bytes) -> None:
+def fetch_with_retries(session, url, target, size, on_bytes) -> None:
     for attempt in range(1, ATTEMPTS + 1):
         try:
             return _fetch(session, url, target, size, on_bytes)
@@ -104,7 +104,7 @@ def download_models(
         for url, target, size in files:
             target.parent.mkdir(parents=True, exist_ok=True)
             if not (target.exists() and target.stat().st_size == size):
-                _fetch_with_retries(
+                fetch_with_retries(
                     session, url, target, size, lambda have: on_progress(finished + have, total)
                 )
             finished += size
