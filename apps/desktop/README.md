@@ -75,8 +75,11 @@ install and uninstall without a sandbox, with all files in `-Work`.
 
 1. `npm run build:worker`, and the CPU worker (see `workers/surya/README.md`),
    if the worker changed; then `pack.py` for each.
-2. Upload `workers/surya/dist/packages/*.zip` to the GitHub release named in
-   `worker_packages.json` (`url`). Installed apps cannot start OCR before that.
+2. Upload the archives listed in `worker_packages.json` from
+   `workers/surya/dist/packages` to the release in its `url`. It is in the
+   public repository `restora-downloads`, as this one is private. Installed apps
+   cannot start OCR before that. Copy the changed worker source there too:
+   the archives contain Surya (GPL), so their source must be available.
    Keep the older archives there: older app versions ask for them.
 3. `npm run build:api`, then `npm run build`.
 4. `sandbox/run.ps1` (see above).

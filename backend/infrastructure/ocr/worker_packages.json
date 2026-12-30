@@ -1,5 +1,5 @@
 {
-  "url": "https://github.com/berkaysson/restora/releases/download/ocr-worker-v1",
+  "url": "https://github.com/berkaysson/restora-downloads/releases/download/ocr-worker-v1",
   "packages": [
     {
       "id": "surya-cpu-49ae93f6",
