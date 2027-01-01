@@ -1,6 +1,5 @@
 import { Cpu, Download, Gpu, Unplug } from "lucide-react";
-import { useOcrEngineStatus } from "../../hooks/useOcrEngineStatus";
-import { describeOcrDownload } from "../../utils/ocrDownload";
+import { useOcrEngineStatus } from "../../context/OcrEngineContext";
 import { useMessages } from "../../i18n";
 
 /** Shows whether OCR runs on the CPU or a GPU, as reported by the OCR engine. */
@@ -18,9 +17,9 @@ export const EngineBadge = () => {
   }
   if (status.state === "downloading") {
     return (
-      <span className="badge badge-sm badge-info" title={describeOcrDownload(status, t)}>
+      <span className="badge badge-sm badge-info">
         <Download className="w-3 h-3" />
-        {t.ocr.downloading(status.progress)}
+        {t.ocr.downloading}
       </span>
     );
   }

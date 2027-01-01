@@ -39,8 +39,8 @@ const alertError = (error: unknown) => {
  * ```tsx
  * const { handleUpload, handleOpenFile } = useFileProcessing();
  *
- * // For file input element
- * <input type="file" onChange={handleUpload} accept=".pdf,.jpg,.png" />
+ * // Read a file with the engine the user chose
+ * handleUpload(file, "fast");
  *
  * // For reopening existing job
  * <button onClick={() => handleOpenFile(job.id)}>Open</button>
@@ -276,19 +276,17 @@ export function useFileProcessing() {
   );
 
   const handleUpload = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (!e.target.files?.[0]) return;
+    async (file: File, engine?: string) => {
       setLoading(true);
       setIsOverlayOpen(true);
       setProgress(0);
       setLoadingMessage("uploading");
 
-      const file = e.target.files[0];
-      e.target.value = ""; // Reset input value to allow selecting same file again
       addLog(`Frontend: Started processing file ${file.name}`, "frontend");
 
       const formData = new FormData();
       formData.append("file", file);
+      if (engine) formData.append("engine", engine);
 
       // Reset state for new upload
       clearLogs();

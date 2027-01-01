@@ -7,6 +7,7 @@ import {
   Moon,
   Sun,
   PanelTopClose,
+  Settings,
 } from "lucide-react";
 import type { PageData } from "../../types";
 import { useLayout } from "../../context/LayoutContext";
@@ -18,7 +19,8 @@ interface HeaderProps {
   loading: boolean;
   data: PageData | null;
   onOpenFileList: () => void;
-  onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onUpload: (file: File) => void;
+  onOpenSettings: () => void;
   onClear: () => void;
 }
 
@@ -27,6 +29,7 @@ export const Header: React.FC<HeaderProps> = ({
   data,
   onOpenFileList,
   onUpload,
+  onOpenSettings,
   onClear,
 }) => {
   const { setCurrentPage, isHeaderCompact, setIsHeaderCompact } = useLayout();
@@ -37,6 +40,12 @@ export const Header: React.FC<HeaderProps> = ({
     setCurrentPage(1);
     setSelectedIndex(null);
     onClear();
+  };
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // the same file can be picked again
+    if (file) onUpload(file);
   };
 
   const [theme, setTheme] = useState(
@@ -124,7 +133,7 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
               <input
                 type="file"
-                onChange={onUpload}
+                onChange={handleFile}
                 className="hidden"
                 accept="image/*,.pdf"
                 disabled={loading}
@@ -134,6 +143,15 @@ export const Header: React.FC<HeaderProps> = ({
 
           <div className="flex items-center gap-1">
             <LanguageSwitch />
+
+            <button
+              onClick={onOpenSettings}
+              className="btn btn-sm btn-circle btn-ghost text-base-content/60 hover:text-base-content hover:bg-base-content/10"
+              title={t.engines.settingsTitle}
+              aria-label={t.engines.settingsTitle}
+            >
+              <Settings className="w-4 h-4" />
+            </button>
 
             {/* Theme Toggle */}
             <button

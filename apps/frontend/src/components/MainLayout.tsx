@@ -10,6 +10,11 @@ import { useAnalysis } from "../context/AnalysisContext";
 import { useFileProcessing } from "../hooks/useFileProcessing";
 import { usePdfExport } from "../hooks/usePdfExport";
 import { PdfExportDialog } from "./modals/PdfExportDialog";
+import { EngineChoiceDialog } from "./engines/EngineChoiceDialog";
+import { EngineSettingsDialog } from "./engines/EngineSettingsDialog";
+import { EngineSetupDialog } from "./engines/EngineSetupDialog";
+import { useOcrEngineStatus } from "../context/OcrEngineContext";
+import { isUsable } from "../utils/ocrEngines";
 import { PanelTopOpen } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../i18n";
@@ -38,6 +43,23 @@ export const MainLayout = () => {
   const { handleExportPdf } = usePdfExport();
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
 
+  const ocr = useOcrEngineStatus();
+  const engines = ocr?.engines ?? [];
+  const usableEngines = engines.filter(isUsable);
+  const nothingInstalled =
+    engines.length > 0 && engines.every((engine) => engine.state === "absent");
+  const [setupPostponed, setSetupPostponed] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  /** Picked, but not uploaded until the user says how to read it. */
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+
+  const handlePickFile = (file: File) => {
+    if (nothingInstalled) setSetupPostponed(false);
+    else if (engines.length > 0 && usableEngines.length === 0) setIsSettingsOpen(true);
+    else if (usableEngines.length > 1) setPendingFile(file);
+    else handleUpload(file, usableEngines[0]?.id);
+  };
+
   const handleOpenExportDialog = () => {
     setIsExportDialogOpen(true);
   };
@@ -54,7 +76,8 @@ export const MainLayout = () => {
         loading={loading}
         data={data}
         onOpenFileList={() => setIsFileListOpen(true)}
-        onUpload={handleUpload}
+        onUpload={handlePickFile}
+        onOpenSettings={() => setIsSettingsOpen(true)}
         onClear={clearAnalysis}
       />
 
@@ -113,6 +136,32 @@ export const MainLayout = () => {
         showExportButton={!!data && !loading}
         onExportPdf={handleOpenExportDialog}
       />
+
+      {nothingInstalled && !setupPostponed && !isSettingsOpen && (
+        <EngineSetupDialog engines={engines} onClose={() => setSetupPostponed(true)} />
+      )}
+      {isSettingsOpen && (
+        <EngineSettingsDialog
+          engines={engines}
+          onClose={() => {
+            // Whoever removed everything here should not be asked right away.
+            setSetupPostponed(true);
+            setIsSettingsOpen(false);
+          }}
+        />
+      )}
+      {pendingFile && usableEngines.length > 0 && (
+        <EngineChoiceDialog
+          filename={pendingFile.name}
+          engines={usableEngines}
+          selected={ocr?.selected ?? null}
+          onStart={(engine) => {
+            setPendingFile(null);
+            handleUpload(pendingFile, engine);
+          }}
+          onCancel={() => setPendingFile(null)}
+        />
+      )}
 
       {data && isExportDialogOpen && (
         <PdfExportDialog

@@ -20,6 +20,11 @@ export const ENDPOINTS = {
     CANCEL: (jobId: string) => `/api/v2/ocr/cancel/${jobId}`,
   },
 
+  ENGINES: {
+    INSTALL: "/api/v2/engines/install",
+    BY_ID: (engine: string) => `/api/v2/engines/${engine}`,
+  },
+
   // WebSocket Endpoints
   WS: {
     LOGS: "/api/v2/ws/logs",

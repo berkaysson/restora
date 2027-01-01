@@ -2,6 +2,7 @@ import { LogProvider } from "./context/LogContext";
 import { LayoutProvider } from "./context/LayoutContext";
 import { AnalysisProvider } from "./context/AnalysisContext";
 import { EditorProvider } from "./context/EditorContext";
+import { OcrEngineProvider } from "./context/OcrEngineContext";
 import { MainLayout } from "./components/MainLayout";
 
 function App() {
@@ -10,7 +11,9 @@ function App() {
       <LayoutProvider>
         <AnalysisProvider>
           <EditorProvider>
-            <MainLayout />
+            <OcrEngineProvider>
+              <MainLayout />
+            </OcrEngineProvider>
           </EditorProvider>
         </AnalysisProvider>
       </LayoutProvider>

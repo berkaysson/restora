@@ -44,6 +44,22 @@ export interface DocumentDTO {
   updated_at: string;
 }
 
+/** An OCR engine the user can install, use and remove */
+export interface OcrEngineOptionDTO {
+  id: "accurate" | "fast";
+  state: "absent" | "installing" | "installed" | "failed" | "removing";
+  /** Bytes, with its models */
+  download_size: number;
+  /** The best first choice on this computer */
+  recommended: boolean;
+  /** False in development, where engines come from the repository */
+  removable: boolean;
+  /** While installing: whole percent downloaded, null until known */
+  progress: number | null;
+  /** Why it failed, for the curious (English, technical) */
+  error: string | null;
+}
+
 /** State of the OCR engine; device fields are null unless it is ready */
 export interface OcrEngineStatusDTO {
   state: "downloading" | "starting" | "ready" | "stopped";
@@ -52,4 +68,7 @@ export interface OcrEngineStatusDTO {
   progress: number | null;
   accelerator: "cpu" | "gpu" | null;
   device_name: string | null;
+  engines: OcrEngineOptionDTO[];
+  /** The engine of the last document */
+  selected: string | null;
 }

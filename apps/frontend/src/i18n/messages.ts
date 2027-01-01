@@ -161,21 +161,51 @@ const en = {
     showStatus: "View processing status",
   },
 
+  /** The OCR engines, named by what they are good at. */
+  engines: {
+    accurate: "Accurate",
+    accurateHint: "Makes the fewest mistakes. Best for old books and Turkish.",
+    accurateSlowHint:
+      "Makes the fewest mistakes, but is slow on this computer: a page can take minutes.",
+    fast: "Fast",
+    fastHint: "Reads much quicker. May mix up some letters, especially in Turkish.",
+    recommended: "Recommended",
+    setupTitle: "How should Restora read your documents?",
+    setupHint: "Pick one or both. You can change this later in the settings.",
+    chooseOne: "Pick at least one",
+    download: (size: string) => `Download (${size})`,
+    later: "Not now",
+    choiceTitle: "How should this document be read?",
+    startsAfterDownload: "Still downloading. Your document starts when it is done.",
+    start: "Start",
+    settingsTitle: "Reading engines",
+    settingsHint: "Download the ones you want, remove the ones you don't.",
+    installed: "Ready",
+    remove: "Remove",
+    removing: "Removing",
+    retry: "Try again",
+    preparing: "Getting ready",
+    installing: (name: string, percent: number | null) =>
+      percent === null
+        ? `Getting "${name}" ready`
+        : `Downloading "${name}" (${percent}%)`,
+    continuesHint: "If you close the app, it continues where it left off.",
+    failed: (name: string) => `"${name}" could not be downloaded.`,
+    failedHint: "Check your internet connection and free disk space.",
+    installFailed: "The download could not be started. Please try again.",
+    confirmRemove: (name: string) =>
+      `Remove "${name}"? Your documents are kept. You can download it again later.`,
+    confirmStop: (name: string) => `Stop downloading "${name}"?`,
+    inUse: "It is reading a document right now. You can remove it when that is done.",
+    removeFailed: "It could not be removed. Please try again.",
+  },
+
   ocr: {
-    downloadingModels: (percent: number | null) =>
-      `Downloading OCR models (${percent ?? 0}%)`,
-    downloadingEngine: (percent: number | null) =>
-      `Downloading the OCR engine (${percent ?? 0}%)`,
-    installingEngine: "Installing the OCR engine",
-    downloadHint:
-      "Only on first start. If you close the app, it continues where it left off.",
-    preparingModels: "Preparing the OCR models",
     waiting:
-      "Your document is in the queue and will start by itself when they are ready.",
+      "Getting ready to read. Your document will start by itself.",
     disconnected: "Not connected",
     disconnectedTitle: "The backend cannot be reached",
-    downloading: (percent: number | null) =>
-      `Downloading OCR · ${percent ?? 0}%`,
+    downloading: "Downloading",
     starting: "Starting OCR",
     startingTitle: "Loading the OCR models",
     stopped: "OCR off",
@@ -343,17 +373,47 @@ const tr: Messages = {
     showStatus: "İşlem Durumunu Görüntüle",
   },
 
+  engines: {
+    accurate: "Hassas",
+    accurateHint: "En az hatayı yapar. Eski kitaplar ve Türkçe için en iyisi.",
+    accurateSlowHint:
+      "En az hatayı yapar ama bu bilgisayarda yavaştır: bir sayfa dakikalar sürebilir.",
+    fast: "Hızlı",
+    fastHint: "Çok daha çabuk okur. Bazı harfleri, özellikle Türkçe olanları karıştırabilir.",
+    recommended: "Önerilen",
+    setupTitle: "Restora belgelerinizi nasıl okusun?",
+    setupHint: "Birini ya da ikisini seçin. Sonradan ayarlardan değiştirebilirsiniz.",
+    chooseOne: "En az birini seçin",
+    download: (size) => `İndir (${size})`,
+    later: "Şimdi değil",
+    choiceTitle: "Bu belge nasıl okunsun?",
+    startsAfterDownload: "Hâlâ indiriliyor. Belgeniz indirme bitince başlar.",
+    start: "Başla",
+    settingsTitle: "Okuma motorları",
+    settingsHint: "İstediğinizi indirin, istemediğinizi kaldırın.",
+    installed: "Hazır",
+    remove: "Kaldır",
+    removing: "Kaldırılıyor",
+    retry: "Yeniden dene",
+    preparing: "Hazırlanıyor",
+    installing: (name, percent) =>
+      percent === null ? `"${name}" hazırlanıyor` : `"${name}" indiriliyor (%${percent})`,
+    continuesHint: "Uygulamayı kapatırsanız kaldığı yerden devam eder.",
+    failed: (name) => `"${name}" indirilemedi.`,
+    failedHint: "İnternet bağlantınızı ve boş disk alanınızı kontrol edin.",
+    installFailed: "İndirme başlatılamadı. Lütfen yeniden deneyin.",
+    confirmRemove: (name) =>
+      `"${name}" kaldırılsın mı? Belgeleriniz silinmez. İsterseniz sonra yeniden indirebilirsiniz.`,
+    confirmStop: (name) => `"${name}" indirmesi durdurulsun mu?`,
+    inUse: "Şu anda bir belge okuyor. Bitince kaldırabilirsiniz.",
+    removeFailed: "Kaldırılamadı. Lütfen yeniden deneyin.",
+  },
+
   ocr: {
-    downloadingModels: (percent) => `OCR modelleri indiriliyor (%${percent ?? 0})`,
-    downloadingEngine: (percent) => `OCR motoru indiriliyor (%${percent ?? 0})`,
-    installingEngine: "OCR motoru kuruluyor",
-    downloadHint:
-      "Yalnızca ilk açılışta. Uygulamayı kapatırsanız kaldığı yerden devam eder.",
-    preparingModels: "OCR modelleri hazırlanıyor",
-    waiting: "Belgeniz sırada, hazır olunca kendiliğinden başlayacak.",
+    waiting: "Okuma hazırlanıyor. Belgeniz kendiliğinden başlayacak.",
     disconnected: "Bağlantı yok",
     disconnectedTitle: "Backend'e bağlanılamıyor",
-    downloading: (percent) => `OCR indiriliyor · %${percent ?? 0}`,
+    downloading: "İndiriliyor",
     starting: "OCR başlatılıyor",
     startingTitle: "OCR modelleri yükleniyor",
     stopped: "OCR kapalı",
