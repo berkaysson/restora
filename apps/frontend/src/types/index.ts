@@ -33,6 +33,9 @@ export interface Char {
  * Contains text content, position, confidence, and layout classification.
  */
 export interface TextLine {
+  /** Index among the page's original OCR lines; edits refer to lines by it */
+  source_index: number;
+
   /** The recognized text content of the line */
   text: string;
 

@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from typing import List, Optional, Sequence, Tuple, Union
 from domain.entities.document import Document
 from domain.entities.page import Page
+from domain.value_objects.document_edits import DocumentEdits
 from domain.value_objects.document_status import DocumentStatus
 from domain.value_objects.ocr_capabilities import OcrCapabilities
 from domain.value_objects.ocr_engine_status import OcrEngineStatus
@@ -68,6 +69,16 @@ class IDocumentRepository(ABC):
         Sıra: dokümanın oluşturulma zamanı, sonra sayfa numarası. Açılışta yarım
         kalan işleri yeniden kuyruğa almak için kullanılır.
         """
+        pass
+
+    @abstractmethod
+    def get_edits(self, job_id: str) -> DocumentEdits:
+        """The user's edits of the document; empty if none were saved."""
+        pass
+
+    @abstractmethod
+    def save_edits(self, job_id: str, edits: DocumentEdits) -> None:
+        """Replaces the user's edits of an existing document."""
         pass
 
 class IFileStorage(ABC):

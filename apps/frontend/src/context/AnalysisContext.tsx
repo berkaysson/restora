@@ -13,19 +13,33 @@ import {
   useState,
   useMemo,
   useCallback,
+  useEffect,
+  useRef,
   type ReactNode,
 } from "react";
 import type { TextLine } from "../types";
 import type { PageData } from "../types";
+import type { DocumentEditsDTO, PageEditsDTO } from "../api/types";
+import { EditsService } from "../services/edits.service";
+import { useLayout } from "./LayoutContext";
+import type { CleanupLine } from "../utils/cleanup";
+import { stripHtmlTags } from "../utils/textUtils";
+import {
+  NO_EDITS,
+  applyPageEdits,
+  changeDeletedLines,
+  changePageEdits,
+  getPageEdits,
+} from "../utils/documentEdits";
 
 /**
  * Shape of the Analysis context value.
  */
 interface AnalysisContextType {
-  /** Current OCR analysis data, null if no document loaded */
+  /** The page being viewed with the user's edits applied, null if no document loaded */
   data: PageData | null;
-  /** Update the OCR data state */
-  setData: (data: PageData | null) => void;
+  /** Show a document: its pages as OCR read them, and the user's edits */
+  loadDocument: (pages: PageData[], edits: DocumentEditsDTO) => void;
   /** Index of currently highlighted text line (for hover sync) */
   highlightIndex: number | null;
   /** Set the highlighted line index */
@@ -36,8 +50,6 @@ interface AnalysisContextType {
   setHighlightedBlockIndex: (index: number | null) => void;
   /** Layout labels currently hidden from view */
   hiddenLabels: string[];
-  /** Set the hidden labels array */
-  setHiddenLabels: (labels: string[]) => void;
   /** Toggle visibility of a specific layout label */
   toggleLabel: (label: string) => void;
   /** Clear all analysis data and reset state */
@@ -50,10 +62,24 @@ interface AnalysisContextType {
   updateTextLine: (index: number, newText: string) => void;
   /** Delete a text line completely */
   deleteTextLine: (index: number) => void;
-  /** All pages data for multi-page documents */
+  /** The user's edits; what is shown is the OCR result with these applied */
+  edits: DocumentEditsDTO;
+  /** Delete the lines a cleanup found, on any page */
+  deleteLines: (lines: CleanupLine[]) => void;
+  /** How many lines of the last cleanup are still deleted */
+  cleanedLineCount: number;
+  /** Bring back the lines the last cleanup deleted */
+  undoCleanup: () => void;
+  /** How many lines of the current page are deleted */
+  deletedLineCount: number;
+  /** Bring back the line of the current page that was deleted last */
+  restoreLastDeletedLine: () => void;
+  /** Whether the text of the current page differs from what OCR read */
+  isPageEdited: boolean;
+  /** Undo all corrections and deletions on the current page; hidden labels stay */
+  resetPage: () => void;
+  /** All pages with the user's edits applied */
   allPages: PageData[];
-  /** Set all pages data */
-  setAllPages: (pages: PageData[]) => void;
   /** Index of the currently selected text line */
   selectedIndex: number | null;
   /** Set the selected line index */
@@ -66,17 +92,10 @@ interface AnalysisContextType {
   allLabels: string[];
   /** Numbers of the document's pages in the source file, ascending; may skip */
   pageNumbers: number[];
-  /** Original pages data (before any edits) */
+  /** All pages as OCR read them, without edits */
   originalPages: PageData[];
-  /** Set original pages data */
-  setOriginalPages: (pages: PageData[]) => void;
   /** Hidden labels per page (page number -> label array) */
   pageHiddenLabels: Record<number, string[]>;
-  /** Set hidden labels for a specific page */
-  setPageHiddenLabels: (
-    pageNumber: number,
-    labels: string[] | ((prev: string[]) => string[]),
-  ) => void;
   /** Reset all label filters (local and global) */
   resetFilters: () => void;
   /** Average confidence score (0-1) for all text lines in the current page */
@@ -103,79 +122,86 @@ const AnalysisContext = createContext<AnalysisContextType | undefined>(
  * ```
  */
 export function AnalysisProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<PageData | null>(null);
-  console.log("🚀 ~ AnalysisProvider ~ data:", data);
+  const { currentPage } = useLayout();
   const [highlightIndex, setHighlightIndex] = useState<number | null>(null);
   const [highlightedBlockIndex, setHighlightedBlockIndex] = useState<
     number | null
   >(null);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [allPages, setAllPages] = useState<PageData[]>([]);
   const [originalPages, setOriginalPages] = useState<PageData[]>([]);
-  const [pageHiddenLabels, setPageHiddenLabelsState] = useState<
-    Record<number, string[]>
-  >({});
+  const [edits, setEdits] = useState<DocumentEditsDTO>(NO_EDITS);
+  const [lastCleanup, setLastCleanup] = useState<CleanupLine[]>([]);
+  /** What the backend already has: the edits as they were loaded */
+  const loadedEdits = useRef<DocumentEditsDTO>(NO_EDITS);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [globalHiddenLabels, setGlobalHiddenLabels] = useState<string[]>([]);
 
-  const pageNumber = data?.page_number ?? (data ? 1 : undefined);
+  const allPages = useMemo(
+    () => originalPages.map((page) => applyPageEdits(page, edits)),
+    [originalPages, edits],
+  );
+  const data = allPages.find((page) => page.page_number === currentPage) ?? null;
 
-  // Derive hiddenLabels for the current page
-  const hiddenLabels = useMemo(() => {
-    if (pageNumber === undefined) return [];
-    return pageHiddenLabels[pageNumber] || [];
-  }, [pageNumber, pageHiddenLabels]);
+  const hiddenLabels = getPageEdits(edits, currentPage).hidden_labels;
+  const globalHiddenLabels = edits.hidden_labels;
+  const pageHiddenLabels = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(edits.pages).map(([page, { hidden_labels }]) => [page, hidden_labels]),
+      ) as Record<number, string[]>,
+    [edits],
+  );
+
+  const loadDocument = useCallback((pages: PageData[], savedEdits: DocumentEditsDTO) => {
+    loadedEdits.current = savedEdits;
+    setOriginalPages(pages);
+    setEdits(savedEdits);
+    setLastCleanup([]);
+    setHighlightIndex(null);
+    setHighlightedBlockIndex(null);
+    setEditingIndex(null);
+    setSelectedIndex(null);
+  }, []);
+
+  // Every change is a finished one (a saved line, a click), so it is saved at once
+  const jobId = originalPages[0]?.job_id;
+  useEffect(() => {
+    if (!jobId || edits === loadedEdits.current) return;
+    EditsService.save(jobId, edits);
+  }, [jobId, edits]);
 
   const toggleLabel = useCallback(
     (label: string) => {
-      if (pageNumber === undefined) return;
-      setPageHiddenLabelsState((prev) => {
-        const currentLabels = prev[pageNumber] || [];
-        const newLabels = currentLabels.includes(label)
-          ? currentLabels.filter((l: string) => l !== label)
-          : [...currentLabels, label];
-        return { ...prev, [pageNumber]: newLabels };
+      setEdits((prev) => {
+        const current = getPageEdits(prev, currentPage).hidden_labels;
+        return changePageEdits(prev, currentPage, {
+          hidden_labels: current.includes(label)
+            ? current.filter((l) => l !== label)
+            : [...current, label],
+        });
       });
     },
-    [pageNumber],
+    [currentPage],
   );
 
   const toggleGlobalLabel = useCallback(
     (label: string) => {
-      setGlobalHiddenLabels((prev) => {
-        const isCurrentlyHidden = prev.includes(label);
-        const nextGlobalHidden = isCurrentlyHidden
-          ? prev.filter((l: string) => l !== label)
-          : [...prev, label];
+      setEdits((prev) => {
+        const hide = !prev.hidden_labels.includes(label);
+        const without = (labels: string[]) => labels.filter((l) => l !== label);
+        const toggled = (labels: string[]) =>
+          hide ? [...without(labels), label] : without(labels);
 
         // Propagate to all pages
-        setPageHiddenLabelsState((prevPhl) => {
-          const nextPhl = { ...prevPhl };
-          allPages.forEach((page) => {
-            const pageNum = page.page_number;
-            if (pageNum === undefined) return;
-            const currentLabels = prevPhl[pageNum] || [];
-            if (!isCurrentlyHidden) {
-              // Hiding globally -> Hide on all pages
-              if (!currentLabels.includes(label)) {
-                nextPhl[pageNum] = [...currentLabels, label];
-              }
-            } else {
-              // Showing globally -> Show on all pages
-              if (currentLabels.includes(label)) {
-                nextPhl[pageNum] = currentLabels.filter(
-                  (l: string) => l !== label,
-                );
-              }
-            }
-          });
-          return nextPhl;
-        });
-
-        return nextGlobalHidden;
+        return originalPages.reduce(
+          (next, { page_number = 1 }) =>
+            changePageEdits(next, page_number, {
+              hidden_labels: toggled(getPageEdits(next, page_number).hidden_labels),
+            }),
+          { ...prev, hidden_labels: toggled(prev.hidden_labels) },
+        );
       });
     },
-    [allPages],
+    [originalPages],
   );
 
   // Compute all unique labels across all pages
@@ -196,101 +222,98 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
     [allPages],
   );
 
-  const clearAnalysis = useCallback(() => {
-    setData(null);
-    setHighlightIndex(null);
-    setEditingIndex(null);
-    setAllPages([]);
-    setOriginalPages([]);
-    setPageHiddenLabelsState({});
-    setSelectedIndex(null);
-    setGlobalHiddenLabels([]);
-  }, []);
+  const clearAnalysis = useCallback(() => loadDocument([], NO_EDITS), [loadDocument]);
 
   const resetFilters = useCallback(() => {
-    setPageHiddenLabelsState({});
-    setGlobalHiddenLabels([]);
+    setEdits((prev) =>
+      Object.keys(prev.pages).reduce<DocumentEditsDTO>(
+        (next, page) => changePageEdits(next, Number(page), { hidden_labels: [] }),
+        { ...prev, hidden_labels: [] },
+      ),
+    );
   }, []);
 
-  const updateTextLine = useCallback((index: number, newText: string) => {
-    setData((prev) => {
-      if (!prev || !prev.layout?.text_lines) return prev;
-      const newTextLines = [...prev.layout.text_lines];
-      newTextLines[index] = { ...newTextLines[index], text: newText };
+  const updateTextLine = useCallback(
+    (index: number, newText: string) => {
+      const line = data?.layout?.text_lines[index];
+      if (!line) return;
+      const original = originalPages.find((p) => p.page_number === currentPage)?.layout
+        .text_lines[line.source_index];
 
-      const newData = {
-        ...prev,
-        layout: {
-          ...prev.layout,
-          text_lines: newTextLines,
-        },
-      };
-
-      // Sync with allPages
-      setAllPages((prevAllPages) =>
-        prevAllPages.map((p) =>
-          p.page_number === prev.page_number ? newData : p,
-        ),
-      );
-
-      return newData;
-    });
-  }, []);
+      setEdits((prev) => {
+        const lines = { ...getPageEdits(prev, currentPage).lines };
+        // Back to what OCR read (the editor shows it without tags): not an edit
+        if (newText === stripHtmlTags(original?.text)) delete lines[line.source_index];
+        else lines[line.source_index] = newText;
+        return changePageEdits(prev, currentPage, { lines });
+      });
+    },
+    [data, originalPages, currentPage],
+  );
 
   const deleteTextLine = useCallback(
     (index: number) => {
-      setData((prev) => {
-        if (!prev || !prev.layout?.text_lines) return prev;
-        const newTextLines = prev.layout.text_lines.filter(
-          (_, i) => i !== index,
-        );
+      const line = data?.layout?.text_lines[index];
+      if (!line) return;
 
-        const newData = {
-          ...prev,
-          layout: {
-            ...prev.layout,
-            text_lines: newTextLines,
-          },
-        };
-
-        // Sync with allPages
-        setAllPages((prevAllPages) =>
-          prevAllPages.map((p) =>
-            p.page_number === prev.page_number ? newData : p,
-          ),
-        );
-
-        return newData;
+      setEdits((prev) => {
+        const deleted = getPageEdits(prev, currentPage).deleted_lines;
+        if (deleted.includes(line.source_index)) return prev;
+        return changePageEdits(prev, currentPage, {
+          deleted_lines: [...deleted, line.source_index],
+        });
       });
-      // Clear editing state if deleted line was being edited
+      // Lines after it move up: positions no longer point at the same line
       setEditingIndex(null);
-      if (selectedIndex === index) setSelectedIndex(null);
+      setSelectedIndex(null);
     },
-    [selectedIndex],
+    [data, currentPage],
   );
 
-  const setPageHiddenLabels = useCallback(
-    (pageNumber: number, labels: string[] | ((prev: string[]) => string[])) => {
-      setPageHiddenLabelsState((prev) => {
-        const currentLabels = prev[pageNumber] || [];
-        const newLabels =
-          typeof labels === "function" ? labels(currentLabels) : labels;
-        return { ...prev, [pageNumber]: newLabels };
-      });
+  const { lines: correctedLines, deleted_lines: deletedLines } = getPageEdits(edits, currentPage);
+  const deletedLineCount = deletedLines.length;
+  const isPageEdited = deletedLineCount > 0 || Object.keys(correctedLines).length > 0;
+
+  const changeCurrentPage = useCallback(
+    (change: (page: PageEditsDTO) => Partial<PageEditsDTO>) => {
+      setEdits((prev) => changePageEdits(prev, currentPage, change(getPageEdits(prev, currentPage))));
+      // Lines move: positions no longer point at the same line
+      setEditingIndex(null);
+      setSelectedIndex(null);
     },
-    [],
+    [currentPage],
   );
 
-  const setHiddenLabels = useCallback(
-    (labels: string[]) => {
-      if (pageNumber !== undefined) {
-        setPageHiddenLabelsState((prev) => ({
-          ...prev,
-          [pageNumber]: labels,
-        }));
-      }
-    },
-    [pageNumber],
+  const restoreLastDeletedLine = useCallback(
+    () => changeCurrentPage((page) => ({ deleted_lines: page.deleted_lines.slice(0, -1) })),
+    [changeCurrentPage],
+  );
+
+  const resetPage = useCallback(
+    () => changeCurrentPage(() => ({ lines: {}, deleted_lines: [] })),
+    [changeCurrentPage],
+  );
+
+  const deleteLines = useCallback((lines: CleanupLine[]) => {
+    setEdits((prev) => changeDeletedLines(prev, lines, true));
+    setLastCleanup(lines);
+    setEditingIndex(null);
+    setSelectedIndex(null);
+  }, []);
+
+  const undoCleanup = useCallback(() => {
+    setEdits((prev) => changeDeletedLines(prev, lastCleanup, false));
+    setLastCleanup([]);
+    setEditingIndex(null);
+    setSelectedIndex(null);
+  }, [lastCleanup]);
+
+  const cleanedLineCount = useMemo(
+    () =>
+      lastCleanup.filter((line) =>
+        getPageEdits(edits, line.pageNumber).deleted_lines.includes(line.sourceIndex),
+      ).length,
+    [lastCleanup, edits],
   );
 
   const averageConfidence = useMemo(() => {
@@ -307,21 +330,27 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       data,
-      setData,
+      loadDocument,
       highlightIndex,
       setHighlightIndex,
       highlightedBlockIndex,
       setHighlightedBlockIndex,
       hiddenLabels,
-      setHiddenLabels,
       toggleLabel,
       clearAnalysis,
       editingIndex,
       setEditingIndex,
       updateTextLine,
       deleteTextLine,
+      edits,
+      deleteLines,
+      cleanedLineCount,
+      undoCleanup,
+      deletedLineCount,
+      restoreLastDeletedLine,
+      isPageEdited,
+      resetPage,
       allPages,
-      setAllPages,
       selectedIndex,
       setSelectedIndex,
       globalHiddenLabels,
@@ -329,14 +358,13 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
       allLabels,
       pageNumbers,
       originalPages,
-      setOriginalPages,
       pageHiddenLabels,
-      setPageHiddenLabels,
       resetFilters,
       averageConfidence,
     }),
     [
       data,
+      loadDocument,
       highlightIndex,
       highlightedBlockIndex,
       hiddenLabels,
@@ -345,6 +373,14 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
       editingIndex,
       updateTextLine,
       deleteTextLine,
+      edits,
+      deleteLines,
+      cleanedLineCount,
+      undoCleanup,
+      deletedLineCount,
+      restoreLastDeletedLine,
+      isPageEdited,
+      resetPage,
       allPages,
       selectedIndex,
       globalHiddenLabels,
@@ -353,8 +389,6 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
       pageNumbers,
       originalPages,
       pageHiddenLabels,
-      setPageHiddenLabels,
-      setHiddenLabels,
       resetFilters,
       averageConfidence,
     ],

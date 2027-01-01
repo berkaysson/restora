@@ -7,6 +7,7 @@ Restora application. Uses SQLite for simple, file-based storage.
 Tables:
     - documents: Multi-page document metadata (job-level)
     - processed_pages: Individual page processing status and data
+    - document_edits: The user's edits, kept apart from the OCR result
 """
 
 import sqlite3
@@ -24,6 +25,7 @@ def init_db() -> None:
     Tables created:
         - documents: Multi-page document metadata (job-level)
         - processed_pages: Individual page processing status and data
+        - document_edits: The user's edits, one JSON per document
     """
     conn = sqlite3.connect(DB_NAME)
     # WAL kalıcıdır (dosyaya yazılır): okuyucular yazarı, yazar okuyucuları beklemez.
@@ -66,6 +68,15 @@ def init_db() -> None:
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(document_id) REFERENCES documents(id) ON DELETE CASCADE,
             UNIQUE(document_id, page_number)
+        )"""
+    )
+
+    c.execute(
+        """CREATE TABLE IF NOT EXISTS document_edits (
+            document_id TEXT PRIMARY KEY,
+            edits_json TEXT NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(document_id) REFERENCES documents(id) ON DELETE CASCADE
         )"""
     )
 

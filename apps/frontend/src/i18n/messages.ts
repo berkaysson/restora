@@ -128,10 +128,38 @@ const en = {
     blockCount: (count: number) => `${count} ${count === 1 ? "BLOCK" : "BLOCKS"}`,
     averageConfidence: (percent: number) => `${percent}% CONFIDENCE`,
     rawFlow: "RAW FLOW",
+    restoreLine: (deleted: number) => `Restore line (${deleted})`,
+    restoreLineTitle: "Bring back the line of this page that was deleted last",
+    resetPage: "Original text",
+    resetPageTitle: "Undo all corrections and deleted lines on this page",
+    confirmResetPage: "All corrections and deleted lines on this page will be undone. Continue?",
+    saved: "Saved",
+    saving: "Saving...",
+    saveFailed: "Changes not saved",
+    saveFailedHint: "The changes could not be saved. Restora keeps trying; do not close it yet.",
+  },
+
+  cleanup: {
+    open: "Quick cleanup",
+    openTitle: "Delete lines that are probably noise",
+    title: "Quick cleanup",
+    unlabelled: "Lines without a label",
+    unlabelledHint: "Text that layout analysis could not assign to any part of the page.",
+    lowConfidence: "Lines read with low confidence",
+    below: (percent: number) => `Below ${percent}%`,
+    found: (count: number) =>
+      count === 0
+        ? "No lines match these settings."
+        : `${count} ${count === 1 ? "line" : "lines"} will be deleted:`,
+    lineInfo: (page: number, percent: number) => `p. ${page} · ${percent}%`,
+    more: (count: number) => `and ${count} more`,
+    correctedKept: "Lines you have corrected are never deleted.",
+    clean: (count: number) => `Delete lines (${count})`,
+    undo: (count: number) => `Undo last cleanup (${count})`,
   },
 
   export: {
-    title: "Download as PDF",
+    title: "Export",
     format: "Export format",
     layoutPdf: "PDF (Layout)",
     layoutPdfHint:
@@ -139,6 +167,11 @@ const en = {
     semanticPdf: "PDF (Semantic)",
     semanticPdfHint:
       "Makes flowing text in reading order, with headings and paragraphs.",
+    markdownHint:
+      "Makes a text file with headings, lists and paragraphs, for read-aloud and reader views.",
+    dropPageMarks: "Leave out page headers and numbers",
+    dropPageMarksHint:
+      "Removes running headers, footers and page numbers, and joins paragraphs that go on on the next page.",
     from: (page: number) => `From: ${page}`,
     to: (page: number) => `To: ${page}`,
     firstPage: "First page",
@@ -376,10 +409,36 @@ const tr: Messages = {
     blockCount: (count) => `${count} BLOK`,
     averageConfidence: (percent) => `%${percent} GÜVEN`,
     rawFlow: "HAM AKIŞ",
+    restoreLine: (deleted) => `Satırı geri getir (${deleted})`,
+    restoreLineTitle: "Bu sayfada en son silinen satırı geri getirir",
+    resetPage: "Orijinal metin",
+    resetPageTitle: "Bu sayfadaki tüm düzeltmeleri ve silinen satırları geri alır",
+    confirmResetPage: "Bu sayfadaki tüm düzeltmeler ve silinen satırlar geri alınacak. Devam edilsin mi?",
+    saved: "Kaydedildi",
+    saving: "Kaydediliyor...",
+    saveFailed: "Değişiklikler kaydedilmedi",
+    saveFailedHint: "Değişiklikler kaydedilemedi. Restora denemeye devam ediyor; henüz kapatmayın.",
+  },
+
+  cleanup: {
+    open: "Hızlı temizlik",
+    openTitle: "Büyük olasılıkla gürültü olan satırları siler",
+    title: "Hızlı Temizlik",
+    unlabelled: "Etiketi olmayan satırlar",
+    unlabelledHint: "Mizanpaj analizinin sayfanın hiçbir bölümüne yerleştiremediği metinler.",
+    lowConfidence: "Düşük güvenle okunan satırlar",
+    below: (percent) => `%${percent} altı`,
+    found: (count) =>
+      count === 0 ? "Bu ayarlara uyan satır yok." : `${count} satır silinecek:`,
+    lineInfo: (page, percent) => `s. ${page} · %${percent}`,
+    more: (count) => `ve ${count} satır daha`,
+    correctedKept: "Sizin düzelttiğiniz satırlar hiçbir zaman silinmez.",
+    clean: (count) => `Satırları sil (${count})`,
+    undo: (count) => `Son temizliği geri al (${count})`,
   },
 
   export: {
-    title: "PDF Olarak İndir",
+    title: "Dışa Aktar",
     format: "Dışa Aktarma Formatı",
     layoutPdf: "PDF (Düzen)",
     layoutPdfHint:
@@ -387,6 +446,11 @@ const tr: Messages = {
     semanticPdf: "PDF (Semantik)",
     semanticPdfHint:
       "Metinleri okuma sırasına göre akışkan şekilde dizer, başlıkları ve paragrafları düzenler.",
+    markdownHint:
+      "Sesli okuma ve okuyucu görünümü için başlıkları, listeleri ve paragrafları olan bir metin dosyası üretir.",
+    dropPageMarks: "Sayfa başlıklarını ve numaralarını çıkar",
+    dropPageMarksHint:
+      "Sayfa üstü ve altı yazılarını, sayfa numaralarını çıkarır; sonraki sayfada süren paragrafları birleştirir.",
     from: (page) => `Başlangıç: ${page}`,
     to: (page) => `Bitiş: ${page}`,
     firstPage: "Başlangıç Sayfası",

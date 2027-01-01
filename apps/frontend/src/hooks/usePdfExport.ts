@@ -1,8 +1,8 @@
 /**
- * @fileoverview PDF export hook for searchable PDF generation.
+ * @fileoverview Export hook: searchable PDF, flowing PDF and Markdown.
  *
- * Creates searchable PDFs from OCR results by positioning extracted
- * text at the original coordinates from the source document.
+ * The searchable PDF has the text at its original coordinates; the other
+ * two are made from the same headings and paragraphs (utils/semanticBlocks).
  *
  * @module hooks/usePdfExport
  */
@@ -13,7 +13,9 @@ import { useAnalysis } from "../context/AnalysisContext";
 import type { PageData, TextLine } from "../types";
 import RobotoRegular from "../assets/Roboto-Regular.ttf";
 import { stripHtmlTags } from "../utils/textUtils";
-import { getSortedLines, groupLines, mergeHyphenatedLineBreaks } from "../utils/exportUtils";
+import type { ExportOptions } from "../utils/exportUtils";
+import { buildSemanticBlocks, type SemanticBlock } from "../utils/semanticBlocks";
+import { toMarkdown } from "../utils/markdown";
 
 import {
   calculateTextLayout,
@@ -30,8 +32,17 @@ const createPdf = async (): Promise<jsPDF> => {
   return doc;
 };
 
+const downloadText = (text: string, filename: string) => {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+};
+
 /**
- * Hook for exporting OCR results as searchable PDF documents.
+ * Hook for exporting OCR results as PDF or Markdown.
  */
 export function usePdfExport() {
   const {
@@ -53,7 +64,7 @@ export function usePdfExport() {
   const getPagesToExport = useCallback(
     (startPage?: number, endPage?: number, includeChanges: boolean = true) => {
       const sourcePages =
-          includeChanges || originalPages.length === 0 ? allPages : originalPages;
+          includeChanges ? allPages : originalPages;
 
       if (sourcePages && sourcePages.length > 0) {
         const start = startPage || 1;
@@ -212,7 +223,7 @@ export function usePdfExport() {
           doc.setFontSize(fontSize);
           // jsPDF text positioning: y coordinate is the baseline.
           // To match UI (top-left), we offset y by the baseline ratio.
-          doc.text(line.text, position.left, position.top + fontSize);
+          doc.text(stripHtmlTags(line.text), position.left, position.top + fontSize);
         });
       }
     },
@@ -223,7 +234,7 @@ export function usePdfExport() {
    * Helper to generate a flowable semantic PDF.
    */
   const generateSemanticPdf = useCallback(
-    async (pagesToExport: PageData[], includeChanges: boolean, mergeHyphens: boolean) => {
+    async (blocks: SemanticBlock[]) => {
       const doc = await createPdf();
 
       await loadPdfFont(doc);
@@ -255,105 +266,79 @@ export function usePdfExport() {
         }
       };
 
-      for (const page of pagesToExport) {
-        if (!page.layout?.text_lines) continue;
-
-        const pageNum = page.page_number || 1;
-        const hiddenLabels = getHiddenLabelsForPage(pageNum, includeChanges);
-
-        const visibleLines = page.layout.text_lines.filter((line) => {
-          return isItemVisible(line.layout_labels, hiddenLabels, includeChanges);
-        });
-
-        const sortedLines = getSortedLines(visibleLines);
-        const groups = groupLines(sortedLines);
-
-        // Add page header/separator
-        checkPageBreak(35);
-        doc.setFont("Roboto", "normal");
-        doc.setFontSize(9);
-        doc.setTextColor(150, 150, 150);
-        doc.text(currentMessages().export.pageSeparator(pageNum), PAGE_WIDTH / 2, currentY, { align: "center" });
-        currentY += 25;
-
-        for (const group of groups) {
-          let text = "";
-          if (mergeHyphens) {
-            const textWithNewlines = group.lines
-              .map((l) => stripHtmlTags(l.text).trim())
-              .join("\n");
-            text = mergeHyphenatedLineBreaks(textWithNewlines);
-          } else {
-            text = group.lines
-              .map((l) => stripHtmlTags(l.text).trim())
-              .join(" ");
-          }
-          if (!text) continue;
-
-          let fontSize = 11;
-          let textColor = [50, 50, 50];
-          let spacingAfter = 12;
-
-          if (group.label === "Section-header") {
-            fontSize = 15;
-            textColor = [31, 41, 55];
-            spacingAfter = 16;
-          } else if (group.label === "List") {
-            fontSize = 11;
-            textColor = [60, 60, 60];
-            spacingAfter = 8;
-          } else if (group.label === "Footnote") {
-            fontSize = 9;
-            textColor = [120, 120, 120];
-            spacingAfter = 10;
-          } else if (group.label === "Caption") {
-            fontSize = 10;
-            textColor = [100, 100, 100];
-            spacingAfter = 10;
-          }
-
-          ensurePage();
+      for (const block of blocks) {
+        if (block.kind === "pageStart") {
+          checkPageBreak(35);
           doc.setFont("Roboto", "normal");
-          doc.setFontSize(fontSize);
-          doc.setTextColor(textColor[0], textColor[1], textColor[2]);
-
-          let linesToDraw: string[] = [];
-          if (group.label === "List") {
-            group.lines.forEach((l) => {
-              const itemText = `• ${stripHtmlTags(l.text).trim()}`;
-              const splitLines = doc.splitTextToSize(itemText, CONTENT_WIDTH);
-              linesToDraw.push(...splitLines);
-            });
-          } else {
-            linesToDraw = doc.splitTextToSize(text, CONTENT_WIDTH);
-          }
-
-          const lineHeight = fontSize * 1.35;
-          const blockHeight = linesToDraw.length * lineHeight + spacingAfter;
-
-          checkPageBreak(blockHeight);
-
-          doc.text(linesToDraw, MARGIN_LEFT, currentY + fontSize);
-          currentY += blockHeight;
+          doc.setFontSize(9);
+          doc.setTextColor(150, 150, 150);
+          doc.text(currentMessages().export.pageSeparator(block.pageNumber), PAGE_WIDTH / 2, currentY, { align: "center" });
+          currentY += 25;
+          continue;
         }
+
+        const text = stripHtmlTags(block.text);
+        if (!text) continue;
+
+        let fontSize = 11;
+        let textColor = [50, 50, 50];
+        let spacingAfter = 12;
+
+        if (block.kind === "heading") {
+          fontSize = 15;
+          textColor = [31, 41, 55];
+          spacingAfter = 16;
+        } else if (block.kind === "listItem") {
+          textColor = [60, 60, 60];
+          spacingAfter = 8;
+        } else if (block.kind === "footnote") {
+          fontSize = 9;
+          textColor = [120, 120, 120];
+          spacingAfter = 10;
+        } else if (block.kind === "caption") {
+          fontSize = 10;
+          textColor = [100, 100, 100];
+          spacingAfter = 10;
+        }
+
+        ensurePage();
+        doc.setFont("Roboto", "normal");
+        doc.setFontSize(fontSize);
+        doc.setTextColor(textColor[0], textColor[1], textColor[2]);
+
+        const linesToDraw: string[] = doc.splitTextToSize(
+          block.kind === "listItem" && !/^[•●▪◦·*–—-]\s|^\d+[.)]\s/.test(text) ? `• ${text}` : text,
+          CONTENT_WIDTH,
+        );
+        const lineHeight = fontSize * 1.35;
+
+        // A paragraph may be longer than what is left of the page, or than a page
+        checkPageBreak(Math.min(linesToDraw.length, 2) * lineHeight);
+        for (const line of linesToDraw) {
+          checkPageBreak(lineHeight);
+          doc.text(line, MARGIN_LEFT, currentY + fontSize);
+          currentY += lineHeight;
+        }
+        currentY += spacingAfter;
       }
 
       doc.save(`export_semantic_${data?.job_id || "document"}.pdf`);
     },
-    [data, loadPdfFont, getHiddenLabelsForPage, isItemVisible],
+    [data, loadPdfFont],
   );
 
   /**
-   * Generate and download a PDF file from current OCR data.
+   * Generate and download a file from current OCR data.
    */
   const handleExportPdf = useCallback(
-    async (
-      startPage?: number,
-      endPage?: number,
-      format: "layout-pdf" | "semantic-pdf" = "layout-pdf",
-      includeChanges: boolean = true,
-      mergeHyphens: boolean = true,
-    ) => {
+    async ({
+      startPage,
+      endPage,
+      format,
+      includeChanges,
+      mergeHyphens,
+      dropPageMarks,
+    }: ExportOptions) => {
       setIsExporting(true);
 
       try {
@@ -368,8 +353,23 @@ export function usePdfExport() {
           return;
         }
 
-        if (format === "semantic-pdf") {
-          await generateSemanticPdf(pagesToExport, includeChanges, mergeHyphens);
+        if (format !== "layout-pdf") {
+          const visiblePages = pagesToExport.map((page) => {
+            const hiddenLabels = getHiddenLabelsForPage(page.page_number || 1, includeChanges);
+            const text_lines = page.layout.text_lines.filter((line) =>
+              isItemVisible(line.layout_labels, hiddenLabels, includeChanges),
+            );
+            return { ...page, layout: { ...page.layout, text_lines } };
+          });
+          const blocks = buildSemanticBlocks(visiblePages, { mergeHyphens, dropPageMarks });
+          if (format === "semantic-pdf") {
+            await generateSemanticPdf(blocks);
+          } else {
+            downloadText(
+              toMarkdown(blocks, currentMessages().export.pageSeparator),
+              `export_${data?.job_id || "document"}.md`,
+            );
+          }
         } else {
           // Default: layout-pdf
           const doc = await createPdf();
@@ -399,6 +399,8 @@ export function usePdfExport() {
       loadPdfFont,
       getPageDimensions,
       renderPage,
+      getHiddenLabelsForPage,
+      isItemVisible,
     ],
   );
 

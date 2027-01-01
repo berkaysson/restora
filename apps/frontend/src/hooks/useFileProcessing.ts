@@ -15,6 +15,7 @@ import { useLogs } from "../context/LogContext";
 import { fixTurkishHyphens } from "../utils/textUtils";
 import type { PageData, PreOcrSettings } from "../types";
 import { DocumentsQueryService } from "../services/documents-query.service";
+import { EditsService } from "../services/edits.service";
 import { OcrActionService } from "../services/ocr-action.service";
 import { RealtimeService } from "../services/realtime.service";
 import { currentMessages } from "../i18n";
@@ -62,15 +63,18 @@ export function useFileProcessing() {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
 
-  const { setData, setHiddenLabels, setAllPages, allPages, setSelectedIndex, clearAnalysis } =
-    useAnalysis();
+  const { loadDocument, setSelectedIndex, setEditingIndex, clearAnalysis } = useAnalysis();
   const { addLog, clearLogs } = useLogs();
 
   const fetchAllPages = useCallback(
     async (jobId: string) => {
       try {
         setLoadingMessage("loadingPages");
-        const res = await DocumentsQueryService.listPages(jobId);
+        // Without its saved edits the document must not open: the next edit would replace them
+        const [res, edits] = await Promise.all([
+          DocumentsQueryService.listPages(jobId),
+          EditsService.load(jobId),
+        ]);
         const pages = res.data;
 
         // Parse layout and fix text for all pages
@@ -81,7 +85,10 @@ export function useFileProcessing() {
           const parsedLayout = {
             width: layoutRaw.width || 0,
             height: layoutRaw.height || 0,
-            text_lines: layoutRaw.lines || [],
+            text_lines: (layoutRaw.lines || []).map((line: any, index: number) => ({
+              ...line,
+              source_index: index,
+            })),
             layout_blocks: layoutRaw.blocks || [],
           };
 
@@ -97,25 +104,9 @@ export function useFileProcessing() {
           };
         });
 
-        setAllPages(processedPages);
+        loadDocument(processedPages, edits);
         setTotalPages(processedPages.length);
         setCurrentPage(processedPages[0]?.page_number ?? 1);
-
-        // Show the first page; it is not page 1 when only some pages were selected
-        if (processedPages.length > 0) {
-          const firstPage = processedPages[0];
-          setHiddenLabels([]);
-          setSelectedIndex(null);
-          setData({
-            status: "success",
-            job_id: jobId,
-            clean_image: firstPage.clean_image,
-            text: firstPage.text,
-            layout: firstPage.layout,
-            typos: [],
-            page_number: firstPage.page_number,
-          });
-        }
 
         setLoading(false);
         setIsOverlayOpen(false);
@@ -130,36 +121,20 @@ export function useFileProcessing() {
     },
     [
       addLog,
-      setData,
-      setHiddenLabels,
+      loadDocument,
       setLoading,
       setIsOverlayOpen,
-      setAllPages,
       setLoadingMessage,
       setTotalPages,
       setCurrentPage,
-      setSelectedIndex,
     ],
   );
 
-  // Update displayed data when currentPage changes
+  // Line positions belong to the page they were picked on
   useEffect(() => {
-    if (currentPage > 0 && allPages.length > 0) {
-      const pageData = allPages.find((p) => p.page_number === currentPage);
-      if (pageData) {
-        setSelectedIndex(null);
-        setData({
-          status: "success",
-          job_id: pageData.job_id || "",
-          clean_image: pageData.clean_image,
-          text: pageData.text,
-          layout: pageData.layout,
-          typos: [],
-          page_number: pageData.page_number,
-        });
-      }
-    }
-  }, [currentPage, allPages, setData, setHiddenLabels, setSelectedIndex]);
+    setSelectedIndex(null);
+    setEditingIndex(null);
+  }, [currentPage, setSelectedIndex, setEditingIndex]);
 
   // Check queue status periodically or rely on WS?
   // WS is better. We will connect specifically for the job.

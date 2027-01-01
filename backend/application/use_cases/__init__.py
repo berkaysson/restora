@@ -3,6 +3,8 @@ from .inspect_document import InspectDocumentUseCase
 from .process_page import ProcessPageUseCase
 from .list_documents import ListDocumentsUseCase
 from .get_document import GetDocumentUseCase
+from .get_document_edits import GetDocumentEditsUseCase
+from .save_document_edits import SaveDocumentEditsUseCase
 from .delete_document import DeleteDocumentUseCase
 from .reprocess_document import ReprocessDocumentUseCase
 from .ingest_external_log import IngestExternalLogUseCase

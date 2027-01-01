@@ -1,18 +1,13 @@
 import React, { useState } from "react";
-import { Download, X, Layers, BookOpen } from "lucide-react";
+import { Download, X, Layers, BookOpen, FileCode } from "lucide-react";
 import { DualRangeSlider } from "../ui/DualRangeSlider";
 import { useMessages } from "../../i18n";
+import type { ExportOptions } from "../../utils/exportUtils";
 
 interface PdfExportDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onExport: (
-    startPage: number,
-    endPage: number,
-    format: "layout-pdf" | "semantic-pdf",
-    includeChanges: boolean,
-    mergeHyphens: boolean,
-  ) => Promise<void>;
+  onExport: (options: ExportOptions) => Promise<void>;
   /** Pages that can be exported, ascending; numbers may skip */
   pageNumbers: number[];
 }
@@ -31,7 +26,8 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
   const [endInput, setEndInput] = useState<string>(lastPage.toString());
   const [includeChanges, setIncludeChanges] = useState(true);
   const [mergeHyphens, setMergeHyphens] = useState(true);
-  const [format, setFormat] = useState<"layout-pdf" | "semantic-pdf">("layout-pdf");
+  const [dropPageMarks, setDropPageMarks] = useState(true);
+  const [format, setFormat] = useState<ExportOptions["format"]>("layout-pdf");
   const [isLoading, setIsLoading] = useState(false);
 
   // State initializes on mount when dialog opens (controlled by key or conditional rendering in parent)
@@ -78,7 +74,14 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
 
   const handleExport = async () => {
     setIsLoading(true);
-    await onExport(range[0], range[1], format, includeChanges, mergeHyphens);
+    await onExport({
+      startPage: range[0],
+      endPage: range[1],
+      format,
+      includeChanges,
+      mergeHyphens,
+      dropPageMarks,
+    });
     setIsLoading(false);
     onClose();
   };
@@ -132,10 +135,24 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
                 <BookOpen size={14} className="mr-1.5" />
                 <span>{t.export.semanticPdf}</span>
               </button>
+              <button
+                type="button"
+                className={`join-item btn btn-xs h-8 flex-1 transition-all duration-200 ${
+                  format === "markdown"
+                    ? "btn-primary shadow-lg scale-105 z-10"
+                    : "btn-ghost text-base-content/50 hover:text-base-content/80"
+                }`}
+                onClick={() => !isLoading && setFormat("markdown")}
+                disabled={isLoading}
+              >
+                <FileCode size={14} className="mr-1.5" />
+                <span>Markdown</span>
+              </button>
             </div>
             <p className="text-xs text-base-content/60 leading-relaxed min-h-[32px] px-1">
               {format === "layout-pdf" && t.export.layoutPdfHint}
               {format === "semantic-pdf" && t.export.semanticPdfHint}
+              {format === "markdown" && t.export.markdownHint}
             </p>
           </div>
 
@@ -211,7 +228,27 @@ export const PdfExportDialog: React.FC<PdfExportDialogProps> = ({
             </span>
           </div>
 
-          {format === "semantic-pdf" && (
+          {format !== "layout-pdf" && (
+            <div className="pt-4 border-t border-base-content/10">
+              <label className="flex items-center gap-3 pr-4 cursor-pointer label">
+                <span className="flex-1 label-text">
+                  <span className="block font-medium">{t.export.dropPageMarks}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  className="toggle toggle-primary toggle-sm"
+                  checked={dropPageMarks}
+                  onChange={(e) => setDropPageMarks(e.target.checked)}
+                  disabled={isLoading}
+                />
+              </label>
+              <span className="block text-xs text-base-content/60 mt-0.5">
+                {t.export.dropPageMarksHint}
+              </span>
+            </div>
+          )}
+
+          {format !== "layout-pdf" && (
             <div className="pt-4 border-t border-base-content/10">
               <label className="flex items-center gap-3 pr-4 cursor-pointer label">
                 <span className="flex-1 label-text">
