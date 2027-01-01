@@ -1,7 +1,7 @@
 {
-  "url": "https://github.com/berkaysson/restora/releases/download/ocr-worker-v1",
+  "url": "https://github.com/berkaysson/restora-downloads/releases/download/ocr-worker-v1",
   "models_size": {
-    "accurate": 2960000000,
+    "accurate": 2961569932,
     "fast": 148433768
   },
   "packages": [
@@ -15,24 +15,24 @@
       "sha256": "7e6e66feb37e4869bbe3ef1ea0bdd3e726ba6595790e4fe626f9e5792b47dda4"
     },
     {
-      "id": "surya-cpu-8ba7fbe7",
+      "id": "surya-cpu-49ae93f6",
       "engine": "accurate",
       "exe": "surya-worker.exe",
       "gpus": [],
-      "size": 217617408,
-      "installed_size": 682662690,
-      "sha256": "8ba7fbe7ef52f589e97cddde18efceb189fca51f18536a603467bdaf69217fbe"
+      "size": 217637320,
+      "installed_size": 682701530,
+      "sha256": "49ae93f6a33a51c3829430bfdddc6e87b25bb4eb9b2d436b5e54912e1e3d2881"
     },
     {
-      "id": "surya-rocm-gfx1200-44716b5c",
+      "id": "surya-rocm-gfx1200-683ed495",
       "engine": "accurate",
       "exe": "surya-worker.exe",
       "gpus": [
         "1002:7590"
       ],
-      "size": 950980461,
-      "installed_size": 2580866168,
-      "sha256": "44716b5c53b20bb6ebf3988ec7fa9617d00b01c1084506f0ec75d34008673d5e"
+      "size": 951001286,
+      "installed_size": 2580905008,
+      "sha256": "683ed4957c70c421a3cb1f0b0961a09d5c03b4efd725d01cf6ee6b92f73d5011"
     }
   ]
 }

@@ -58,6 +58,12 @@ binaries = [
     if f.endswith((".pyd", ".dll"))
 ]
 
+# torch_cpu.dll needs this part of the Visual C++ runtime. PyInstaller takes it for
+# a part of Windows and leaves it out, but a clean Windows does not have it.
+binaries.append(
+    (os.path.join(os.environ["SystemRoot"], "System32", "vcruntime140_threads.dll"), ".")
+)
+
 a = Analysis(
     ["surya_worker.py"],
     binaries=binaries,
