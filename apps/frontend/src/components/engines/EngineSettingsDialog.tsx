@@ -138,8 +138,8 @@ const EngineRow = ({ engine }: { engine: OcrEngineOptionDTO }) => {
         </div>
       )}
       {engine.state === "failed" && (
-        <p className="mt-2 text-sm text-error" title={engine.error ?? undefined}>
-          {t.engines.failedHint}
+        <p className="mt-2 text-sm text-error" title={engine.error_detail ?? undefined}>
+          {t.engines.errors[engine.error ?? "other"]}
         </p>
       )}
     </div>

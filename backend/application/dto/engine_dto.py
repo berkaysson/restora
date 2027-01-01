@@ -2,7 +2,11 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel
 
-from domain.value_objects.ocr_engine_choice import OcrEngineInstallState, OcrEngineOverview
+from domain.value_objects.ocr_engine_choice import (
+    OcrEngineError,
+    OcrEngineInstallState,
+    OcrEngineOverview,
+)
 from domain.value_objects.ocr_engine_status import OcrEngineStatus
 
 
@@ -15,7 +19,8 @@ class OcrEngineOptionDTO(BaseModel):
     recommended: bool
     removable: bool
     progress: Optional[int] = None
-    error: Optional[str] = None
+    error: Optional[OcrEngineError] = None
+    error_detail: Optional[str] = None
 
 
 class OcrEnginesDTO(BaseModel):

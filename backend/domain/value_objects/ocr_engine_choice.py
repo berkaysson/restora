@@ -6,6 +6,8 @@ OcrEngineId = Literal["accurate", "fast"]
 
 OcrEngineInstallState = Literal["absent", "installing", "installed", "failed", "removing"]
 
+OcrEngineError = Literal["network", "space", "damaged", "other"]
+
 
 @dataclass(frozen=True)
 class OcrEngineOption:
@@ -21,8 +23,9 @@ class OcrEngineOption:
     removable: bool
     #: While installing: percent of everything to download; None: not known yet.
     progress: Optional[int] = None
-    #: Why it is "failed".
-    error: Optional[str] = None
+    #: Why it is "failed": for the user, and in detail.
+    error: Optional[OcrEngineError] = None
+    error_detail: Optional[str] = None
 
 
 @dataclass(frozen=True)

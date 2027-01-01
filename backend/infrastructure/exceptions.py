@@ -4,7 +4,9 @@ class InfrastructureException(Exception):
 
 class OCREngineException(InfrastructureException):
     """OCR motoru işlemleri sırasında oluşan hatalar."""
-    pass
+
+    #: Kurulum sırasında kullanıcıya gösterilecek neden (OcrEngineError)
+    reason = "other"
 
 class QueueException(InfrastructureException):
     """Kuyruk işlemleri sırasında oluşan hatalar."""

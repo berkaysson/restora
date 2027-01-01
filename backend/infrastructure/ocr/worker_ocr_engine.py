@@ -320,7 +320,7 @@ class WorkerOcrEngine(IOCREngine):
         self._stopping = False
         self._capabilities: Optional[OcrCapabilities] = None
         #: Why the last :meth:`start` failed.
-        self.error: Optional[str] = None
+        self.error: Optional[OCREngineException] = None
         #: What is being downloaded and how far it is, in percent.
         self._download: Optional[Tuple[str, int]] = None
 
@@ -337,7 +337,10 @@ class WorkerOcrEngine(IOCREngine):
         try:
             await self._ensure_worker()
         except OCREngineException as error:
-            self.error = str(error)
+            self.error = error
+            if isinstance(error, WorkerError) and self._installer is not None:
+                # The worker only says that it has no models.
+                error.reason = self._installer.models_problem() or error.reason
             return False
         finally:
             if self._monitor is None:

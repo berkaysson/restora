@@ -61,7 +61,9 @@ def _downloaded_engines(local: Path, logger: ILogger) -> OcrEngines:
                 id=engine,
                 worker=WorkerOcrEngine(
                     logger=logger,
-                    installer=WorkerInstaller(worker_dir, url, package),
+                    installer=WorkerInstaller(
+                        worker_dir, url, package, models_dir, models_sizes[engine]
+                    ),
                     env={**os.environ, "MODEL_CACHE_DIR": str(models_dir)},
                 ),
                 package_size=package.size,

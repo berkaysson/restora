@@ -374,3 +374,21 @@ def test_a_failed_install_is_reported(make_engine, logger):
     _, started = _statuses_during_start(make_engine(installer=Installer()))
     assert not started
     assert any("no connection" in message for message in messages(logger))
+
+
+def test_a_worker_without_its_models_says_why(make_engine):
+    class Installer:
+        def models_problem(self):
+            return "space"
+
+        def cancel(self):
+            pass
+
+    engine = make_engine(installer=Installer(), init_fail=True)
+
+    async def installed():
+        pass
+
+    engine._install = installed
+    _, started = _statuses_during_start(engine)
+    assert not started and engine.error.reason == "space"

@@ -37,10 +37,10 @@ export const OcrDownloadNotice = () => {
           role="alert"
           className="flex items-center gap-4 px-4 py-2 text-sm border-b border-base-300 bg-error/10"
         >
-          <span className="font-medium" title={engine.error ?? undefined}>
+          <span className="font-medium" title={engine.error_detail ?? undefined}>
             {t.engines.failed(name)}
           </span>
-          <span className="flex-1 text-base-content/70">{t.engines.failedHint}</span>
+          <span className="flex-1 text-base-content/70">{t.engines.errors[engine.error ?? "other"]}</span>
           <button
             onClick={() => installEngines([engine.id])}
             className="btn btn-xs btn-primary"

@@ -47,14 +47,45 @@ npm run build -- --debug --no-bundle       # exe with the frontend embedded, no 
 npm run build                              # installer: src-tauri/target/release/bundle/nsis/
 ```
 
+## Testing the installer
+
+`sandbox/run.ps1` installs the built setup in Windows Sandbox, a clean Windows
+that is thrown away afterwards: install, first start and its download, OCR of a page, restart,
+uninstall (documents stay), reinstall, uninstall with documents. This
+computer's own Restora is not touched.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File sandbox\run.ps1
+```
+
+Needs Windows Pro, virtualization turned on in the BIOS (AMD: SVM Mode, Intel:
+VT-x), the `Containers-DisposableClientVM` Windows feature, a built installer
+and every listed archive in `workers/dist/packages`. Surya's models are copied from
+this computer; `-DownloadModels` downloads them (3 GB) as a user would. Results,
+logs and a screenshot go to `sandbox/results/`. After a failure the sandbox
+stays open.
+
+It installs both engines and reads a page with each. It has no graphics card, so
+it tests the CPU packages only. Not covered: ROCm,
+PDF export and the installer's own windows (it installs silently).
+
+`sandbox/test-install.ps1 -ApiOnly -Api <restora-api.exe> -Work <folder>
+-Packages <folder> -Models <folder> -Results <folder>` runs the steps between
+install and uninstall without a sandbox, with all files in `-Work`.
+
 ## Releasing
 
 1. `npm run build:worker`, and the CPU worker (see `workers/surya/README.md`),
    if the worker changed; then `workers/pack.py` for each.
-2. Upload the archives listed in `worker_packages.json` (made in
-   `workers/dist/packages`) to the GitHub release in its `url`. Installed apps cannot start OCR before that.
+2. Upload the archives listed in `worker_packages.json` from
+   `workers/dist/packages` to the release in its `url`. It is in the
+   public repository `restora-downloads`, as this one is private. Installed apps
+   cannot start OCR before that. Copy the changed worker source there too:
+   the accurate engine's archives contain Surya (GPL), so their source must be
+   available.
    Keep the older archives there: older app versions ask for them.
 3. `npm run build:api`, then `npm run build`.
+4. `sandbox/run.ps1` (see above).
 
 To try an installed app before the upload, serve `workers/dist/packages` over HTTP and
 set `RESTORA_OCR_PACKAGE_URL` to that address.

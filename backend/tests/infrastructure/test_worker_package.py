@@ -159,8 +159,9 @@ def test_no_connection_and_no_space_are_package_errors(server, tmp_path, monkeyp
         _install(_installer(server, tmp_path, installed_size=10**18))
     installer = _installer(server, tmp_path)
     installer._url = "http://127.0.0.1:9/x.zip"
-    with pytest.raises(PackageError, match="could not be installed"):
+    with pytest.raises(PackageError, match="could not be downloaded") as error:
         _install(installer)
+    assert error.value.reason == "network"
 
 
 def test_cancelling_keeps_what_was_downloaded(server, tmp_path):
@@ -170,3 +171,20 @@ def test_cancelling_keeps_what_was_downloaded(server, tmp_path):
     assert (tmp_path / "surya-test-1.zip.part").stat().st_size > 0
     assert _install(installer)[0].exists()
     assert server.starts[1] > 0
+
+
+def test_the_disk_must_have_room_for_the_models_too(server, tmp_path):
+    package = _installer(server, tmp_path)._package
+    models = tmp_path / "models"
+    installer = WorkerInstaller(tmp_path / "worker", server.url, package, models, 10**18)
+    with pytest.raises(PackageError, match="disk space") as error:
+        _install(installer)
+    assert error.value.reason == "space"
+    assert installer.models_problem() == "space"
+
+    installer = WorkerInstaller(tmp_path / "worker", server.url, package, models, 1_000)
+    _install(installer)
+    assert installer.models_problem() == "network"
+    (models / "text").mkdir(parents=True)
+    (models / "text/model").write_bytes(bytes(1_000))
+    assert installer.models_problem() is None

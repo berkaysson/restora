@@ -56,8 +56,9 @@ export interface OcrEngineOptionDTO {
   removable: boolean;
   /** While installing: whole percent downloaded, null until known */
   progress: number | null;
-  /** Why it failed, for the curious (English, technical) */
-  error: string | null;
+  /** Why it failed, and the technical detail (English) */
+  error: "network" | "space" | "damaged" | "other" | null;
+  error_detail: string | null;
 }
 
 /** What is known about a file before it is uploaded */

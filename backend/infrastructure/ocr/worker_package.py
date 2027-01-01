@@ -21,7 +21,7 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from infrastructure.exceptions import OCREngineException
 
@@ -42,6 +42,10 @@ Progress = Callable[[int, int], None]
 
 class PackageError(OCREngineException):
     """The OCR package could not be installed."""
+
+    def __init__(self, message: str, reason: str = "other"):
+        super().__init__(message)
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -66,7 +70,8 @@ def read_package_list(path: Path = PACKAGE_LIST) -> Tuple[str, List[WorkerPackag
 
 def read_models_sizes(path: Path = PACKAGE_LIST) -> Dict[str, int]:
     """Bytes of models each engine downloads besides its package."""
-    return json.loads(path.read_text(encoding="utf-8"))["models_size"]
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {"accurate": sum(model["size"] for model in data["models"]), **data["models_size"]}
 
 
 def installed_gpus() -> List[str]:
@@ -108,10 +113,24 @@ def choose_package(packages: Sequence[WorkerPackage], gpus: Sequence[str]) -> Wo
 class WorkerInstaller:
     """Keeps one unpacked worker package in ``folder``."""
 
-    def __init__(self, folder: Path, url: str, package: WorkerPackage):
+    def __init__(
+        self,
+        folder: Path,
+        url: str,
+        package: WorkerPackage,
+        models_folder: Optional[Path] = None,
+        models_size: int = 0,
+    ):
+        """
+        Args:
+            models_folder, models_size: What the worker downloads itself
+                afterwards; the disk must have room for it too.
+        """
         self._folder = Path(folder)
         self._url = f"{url.rstrip('/')}/{package.id}.zip"
         self._package = package
+        self._models_folder = models_folder
+        self._models_size = models_size
         self._cancelled = threading.Event()
 
     def cancel(self) -> None:
@@ -145,13 +164,31 @@ class WorkerInstaller:
 
     def _check_space(self, archive: Path) -> None:
         have = archive.stat().st_size if archive.exists() else 0
-        needed = self._package.size - have + self._package.installed_size
+        # The archive is deleted before the models are downloaded.
+        needed = self._package.installed_size + max(
+            self._package.size - have, self._models_missing()
+        )
         free = shutil.disk_usage(self._folder).free
         if free < needed:
             raise PackageError(
-                f"Not enough disk space for the OCR package: {needed / 1e9:.1f} GB needed, "
-                f"{free / 1e9:.1f} GB free"
+                f"Not enough disk space for the OCR engine: {needed / 1e9:.1f} GB needed, "
+                f"{free / 1e9:.1f} GB free",
+                reason="space",
             )
+
+    def _models_missing(self) -> int:
+        """Bytes of models the worker still has to download."""
+        if self._models_folder is None:
+            return 0
+        files = self._models_folder.rglob("*")
+        return max(self._models_size - sum(f.stat().st_size for f in files if f.is_file()), 0)
+
+    def models_problem(self) -> Optional[str]:
+        """Why the worker probably has no models: "space", "network", or None: it has."""
+        missing = self._models_missing()
+        if not missing:
+            return None
+        return "space" if shutil.disk_usage(self._folder).free < missing else "network"
 
     def _stop_if_cancelled(self) -> None:
         if self._cancelled.is_set():
@@ -164,7 +201,9 @@ class WorkerInstaller:
                 break
             except (OSError, http.client.HTTPException) as error:
                 if attempt == ATTEMPTS:
-                    raise
+                    raise PackageError(
+                        f"OCR package could not be downloaded: {error}", reason="network"
+                    ) from error
                 log.warning("Download interrupted (%s); trying again", error)
                 self._cancelled.wait(RETRY_DELAY * attempt)
                 self._stop_if_cancelled()
@@ -174,7 +213,7 @@ class WorkerInstaller:
                 digest.update(chunk)
         if digest.hexdigest() != self._package.sha256:
             archive.unlink()  # continuing would keep the damage
-            raise PackageError("The downloaded OCR package is damaged")
+            raise PackageError("The downloaded OCR package is damaged", reason="damaged")
 
     def _download_rest(self, archive: Path, on_progress: Progress) -> None:
         size = self._package.size

@@ -9,6 +9,7 @@ from domain.exceptions.business_exceptions import EngineBusyException, UnknownEn
 from domain.value_objects.ocr_engine_status import OcrEngineStatus
 from infrastructure.exceptions import OCREngineException
 from infrastructure.ocr import ocr_engines
+from infrastructure.ocr.worker_package import PackageError
 from infrastructure.ocr.ocr_engines import EngineSetup, OcrEngines, adopt_earlier_installation
 
 running = set()
@@ -37,7 +38,7 @@ class Worker:
             self.state = "stopped"
             raise
         if self.fails:
-            self.error, self.state = "no connection", "stopped"
+            self.error, self.state = PackageError("no connection", reason="network"), "stopped"
             return False
         for folder in self.folders:
             folder.mkdir(parents=True, exist_ok=True)
@@ -207,7 +208,9 @@ def test_a_failed_installation_says_why_and_can_be_tried_again(tmp_path):
         await engines.install(["fast"])
         await settled(engines)
         option = engines.overview().options[1]
-        assert (option.state, option.error) == ("failed", "no connection")
+        assert (option.state, option.error, option.error_detail) == (
+            "failed", "network", "no connection"
+        )
         with pytest.raises(OCREngineException, match="no connection"):
             await engines.process_page("a.png", "fast")
         workers["fast"].fails = False

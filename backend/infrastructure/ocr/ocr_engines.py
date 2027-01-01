@@ -88,7 +88,7 @@ class OcrEngines(IOCREngines):
         self._wanted: Set[str] = set()
         self._installed: Set[str] = set()
         self._selected: Optional[str] = None
-        self._errors: Dict[str, str] = {}
+        self._errors: Dict[str, OCREngineException] = {}
         self._removing: Set[str] = set()
         self._installs: Dict[str, asyncio.Task] = {}
         #: Percent last seen of each; kept while it is unpacked or checked.
@@ -187,6 +187,7 @@ class OcrEngines(IOCREngines):
             state = "failed"
         else:
             state = "absent"
+        error = self._errors.get(setup.id) if state == "failed" else None
         return OcrEngineOption(
             id=setup.id,
             state=state,
@@ -194,7 +195,8 @@ class OcrEngines(IOCREngines):
             recommended=setup.recommended,
             removable=bool(setup.folders),
             progress=progress,
-            error=self._errors.get(setup.id) if state == "failed" else None,
+            error=error.reason if error else None,
+            error_detail=str(error) if error else None,
         )
 
     # -- lifecycle -------------------------------------------------------------
@@ -260,9 +262,8 @@ class OcrEngines(IOCREngines):
                 if chosen not in self._wanted:
                     continue
             if chosen not in self._installed:
-                raise OCREngineException(
-                    self._errors.get(chosen) or "The OCR engine could not be installed"
-                )
+                detail = self._errors.get(chosen) or "The OCR engine could not be installed"
+                raise OCREngineException(str(detail))
             if await self._take_turn(chosen):
                 break
         try:
@@ -324,7 +325,9 @@ class OcrEngines(IOCREngines):
     async def _install(self, engine: str) -> None:
         worker = self._setups[engine].worker
         if not await worker.start():
-            self._errors[engine] = worker.error or "The OCR engine could not be started"
+            self._errors[engine] = worker.error or OCREngineException(
+                "The OCR engine could not be started"
+            )
             await worker.stop()
             return
         self._installed.add(engine)

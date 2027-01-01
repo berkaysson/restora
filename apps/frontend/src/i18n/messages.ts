@@ -223,8 +223,13 @@ const en = {
         ? `Getting "${name}" ready`
         : `Downloading "${name}" (${percent}%)`,
     continuesHint: "If you close the app, it continues where it left off.",
-    failed: (name: string) => `"${name}" could not be downloaded.`,
-    failedHint: "Check your internet connection and free disk space.",
+    failed: (name: string) => `"${name}" could not be installed.`,
+    errors: {
+      network: "Check your internet connection and try again.",
+      space: "There is not enough disk space. Free some up and try again.",
+      damaged: "The downloaded file was damaged. Try again.",
+      other: "Something went wrong. Try again.",
+    },
     installFailed: "The download could not be started. Please try again.",
     confirmRemove: (name: string) =>
       `Remove "${name}"? Your documents are kept. You can download it again later.`,
@@ -460,8 +465,13 @@ const tr: Messages = {
     installing: (name, percent) =>
       percent === null ? `"${name}" hazırlanıyor` : `"${name}" indiriliyor (%${percent})`,
     continuesHint: "Uygulamayı kapatırsanız kaldığı yerden devam eder.",
-    failed: (name) => `"${name}" indirilemedi.`,
-    failedHint: "İnternet bağlantınızı ve boş disk alanınızı kontrol edin.",
+    failed: (name) => `"${name}" kurulamadı.`,
+    errors: {
+      network: "İnternet bağlantınızı kontrol edip yeniden deneyin.",
+      space: "Diskte yeterli yer yok. Yer açıp yeniden deneyin.",
+      damaged: "İndirilen dosya bozuk çıktı. Yeniden deneyin.",
+      other: "Bir şeyler ters gitti. Yeniden deneyin.",
+    },
     installFailed: "İndirme başlatılamadı. Lütfen yeniden deneyin.",
     confirmRemove: (name) =>
       `"${name}" kaldırılsın mı? Belgeleriniz silinmez. İsterseniz sonra yeniden indirebilirsiniz.`,
