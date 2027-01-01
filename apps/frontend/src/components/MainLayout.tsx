@@ -10,9 +10,9 @@ import { useAnalysis } from "../context/AnalysisContext";
 import { useFileProcessing } from "../hooks/useFileProcessing";
 import { usePdfExport } from "../hooks/usePdfExport";
 import { PdfExportDialog } from "./modals/PdfExportDialog";
-import { EngineChoiceDialog } from "./engines/EngineChoiceDialog";
 import { EngineSettingsDialog } from "./engines/EngineSettingsDialog";
 import { EngineSetupDialog } from "./engines/EngineSetupDialog";
+import { PreOcrDialog } from "./modals/PreOcrDialog";
 import { useOcrEngineStatus } from "../context/OcrEngineContext";
 import { isUsable } from "../utils/ocrEngines";
 import { PanelTopOpen } from "lucide-react";
@@ -38,9 +38,11 @@ export const MainLayout = () => {
     setIsHeaderCompact,
   } = useLayout();
 
-  const { data, clearAnalysis } = useAnalysis();
+  const { data, pageNumbers, clearAnalysis } = useAnalysis();
   const { handleUpload, handleOpenFile, cancelProcessing } = useFileProcessing();
   const { handleExportPdf } = usePdfExport();
+  /** Picked file whose settings are being asked; not uploaded yet */
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
 
   const ocr = useOcrEngineStatus();
@@ -50,14 +52,11 @@ export const MainLayout = () => {
     engines.length > 0 && engines.every((engine) => engine.state === "absent");
   const [setupPostponed, setSetupPostponed] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  /** Picked, but not uploaded until the user says how to read it. */
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
 
   const handlePickFile = (file: File) => {
     if (nothingInstalled) setSetupPostponed(false);
     else if (engines.length > 0 && usableEngines.length === 0) setIsSettingsOpen(true);
-    else if (usableEngines.length > 1) setPendingFile(file);
-    else handleUpload(file, usableEngines[0]?.id);
+    else setPendingFile(file);
   };
 
   const handleOpenExportDialog = () => {
@@ -76,7 +75,7 @@ export const MainLayout = () => {
         loading={loading}
         data={data}
         onOpenFileList={() => setIsFileListOpen(true)}
-        onUpload={handlePickFile}
+        onSelectFile={handlePickFile}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onClear={clearAnalysis}
       />
@@ -150,16 +149,16 @@ export const MainLayout = () => {
           }}
         />
       )}
-      {pendingFile && usableEngines.length > 0 && (
-        <EngineChoiceDialog
-          filename={pendingFile.name}
+      {pendingFile && (
+        <PreOcrDialog
+          file={pendingFile}
           engines={usableEngines}
-          selected={ocr?.selected ?? null}
-          onStart={(engine) => {
+          lastEngine={ocr?.selected ?? null}
+          onClose={() => setPendingFile(null)}
+          onConfirm={(settings) => {
             setPendingFile(null);
-            handleUpload(pendingFile, engine);
+            handleUpload(pendingFile, settings);
           }}
-          onCancel={() => setPendingFile(null)}
         />
       )}
 
@@ -168,7 +167,7 @@ export const MainLayout = () => {
           isOpen={isExportDialogOpen}
           onClose={() => setIsExportDialogOpen(false)}
           onExport={handleExportPdf}
-          totalPages={totalPages}
+          pageNumbers={pageNumbers}
         />
       )}
     </div>

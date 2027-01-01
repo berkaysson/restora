@@ -15,3 +15,11 @@ class UnknownEngineException(RestoraException):
 
 class EngineBusyException(RestoraException):
     """The OCR engine cannot be changed now: it is reading or being removed."""
+
+
+class InvalidPageSelectionException(RestoraException):
+    """The requested pages cannot be read or are not in the document."""
+
+
+class UnreadableDocumentException(RestoraException):
+    """The file cannot be opened as the document its extension promises."""

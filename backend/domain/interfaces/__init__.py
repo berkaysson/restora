@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple, Union
 from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.value_objects.document_status import DocumentStatus
@@ -92,8 +92,8 @@ class IPageRasterizer(ABC):
     """Çok sayfalı belgelerden (PDF) sayfa resmi üretir."""
 
     @abstractmethod
-    def count_pages(self, document_path: str) -> int:
-        """Belgedeki sayfa sayısını döner (bloklayıcı)."""
+    def count_pages(self, document: Union[str, bytes]) -> int:
+        """Yolu ya da içeriği verilen belgenin sayfa sayısını döner (bloklayıcı)."""
         pass
 
     @abstractmethod

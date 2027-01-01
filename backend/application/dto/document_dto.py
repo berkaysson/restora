@@ -56,6 +56,10 @@ class PageDTO(BaseModel):
             error_message=page.error_message,
         )
 
+class DocumentInfoDTO(BaseModel):
+    """What is known about a file before it is uploaded."""
+    page_count: int
+
 class DocumentDTO(BaseModel):
     """Doküman bilgilerini taşıyan DTO."""
     id: str

@@ -19,7 +19,7 @@ interface HeaderProps {
   loading: boolean;
   data: PageData | null;
   onOpenFileList: () => void;
-  onUpload: (file: File) => void;
+  onSelectFile: (file: File) => void;
   onOpenSettings: () => void;
   onClear: () => void;
 }
@@ -28,7 +28,7 @@ export const Header: React.FC<HeaderProps> = ({
   loading,
   data,
   onOpenFileList,
-  onUpload,
+  onSelectFile,
   onOpenSettings,
   onClear,
 }) => {
@@ -42,10 +42,10 @@ export const Header: React.FC<HeaderProps> = ({
     onClear();
   };
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    e.target.value = ""; // the same file can be picked again
-    if (file) onUpload(file);
+    e.target.value = ""; // Reset input value to allow selecting same file again
+    if (file) onSelectFile(file);
   };
 
   const [theme, setTheme] = useState(
@@ -133,7 +133,7 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
               <input
                 type="file"
-                onChange={handleFile}
+                onChange={handleFileChange}
                 className="hidden"
                 accept="image/*,.pdf"
                 disabled={loading}

@@ -1,4 +1,5 @@
 from .upload_document import UploadDocumentUseCase
+from .inspect_document import InspectDocumentUseCase
 from .process_page import ProcessPageUseCase
 from .list_documents import ListDocumentsUseCase
 from .get_document import GetDocumentUseCase

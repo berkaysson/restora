@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from application.use_cases.upload_document import UploadDocumentUseCase
+from domain.exceptions.business_exceptions import InvalidPageSelectionException
 from domain.value_objects.document_status import DocumentStatus
 from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
 from tests.fakes import FakeLogger
@@ -59,6 +60,28 @@ def test_the_document_remembers_the_engine_it_is_read_with(
 ):
     use_case = _use_case(repository, storage, task_queue)
     use_case.engines = ocr_engine
-    assert asyncio.run(use_case.execute("a.png", png_bytes, "accurate")).engine == "accurate"
+    assert asyncio.run(use_case.execute("a.png", png_bytes, engine="accurate")).engine == "accurate"
     dto = asyncio.run(use_case.execute("b.png", png_bytes))
     assert repository.get_by_id(dto.id).engine == "fast"  # the last choice
+
+
+def test_only_selected_pages_are_kept_with_their_own_numbers(
+    repository, storage, task_queue, pdf_bytes
+):
+    dto = asyncio.run(
+        _use_case(repository, storage, task_queue).execute("kitap.pdf", pdf_bytes, "3,1")
+    )
+
+    assert dto.total_pages == 2
+    assert [p.page_number for p in repository.get_by_id(dto.id).pages] == [1, 3]
+    assert [page for _, page, _ in task_queue.enqueued] == [1, 3]
+
+
+def test_invalid_selection_stores_nothing(repository, storage, task_queue, pdf_bytes):
+    with pytest.raises(InvalidPageSelectionException):
+        asyncio.run(
+            _use_case(repository, storage, task_queue).execute("kitap.pdf", pdf_bytes, "2-4")
+        )
+    assert repository.list_all() == []
+    assert task_queue.enqueued == []
+    assert list(storage.base_dir.iterdir()) == []

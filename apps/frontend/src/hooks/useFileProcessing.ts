@@ -13,7 +13,7 @@ import { useLayout } from "../context/LayoutContext";
 import { useAnalysis } from "../context/AnalysisContext";
 import { useLogs } from "../context/LogContext";
 import { fixTurkishHyphens } from "../utils/textUtils";
-import type { PageData } from "../types";
+import type { PageData, PreOcrSettings } from "../types";
 import { DocumentsQueryService } from "../services/documents-query.service";
 import { OcrActionService } from "../services/ocr-action.service";
 import { RealtimeService } from "../services/realtime.service";
@@ -39,8 +39,8 @@ const alertError = (error: unknown) => {
  * ```tsx
  * const { handleUpload, handleOpenFile } = useFileProcessing();
  *
- * // Read a file with the engine the user chose
- * handleUpload(file, "fast");
+ * // Once the user has confirmed the settings for a file
+ * <PreOcrDialog file={file} onConfirm={(settings) => handleUpload(file, settings)} />
  *
  * // For reopening existing job
  * <button onClick={() => handleOpenFile(job.id)}>Open</button>
@@ -99,26 +99,22 @@ export function useFileProcessing() {
 
         setAllPages(processedPages);
         setTotalPages(processedPages.length);
-        setCurrentPage(1);
+        setCurrentPage(processedPages[0]?.page_number ?? 1);
 
-        // Set initial page data to page 1
+        // Show the first page; it is not page 1 when only some pages were selected
         if (processedPages.length > 0) {
-          const firstPage = processedPages.find(
-            (p: PageData) => p.page_number === 1,
-          );
-          if (firstPage) {
-            setHiddenLabels([]);
-            setSelectedIndex(null);
-            setData({
-              status: "success",
-              job_id: jobId,
-              clean_image: firstPage.clean_image,
-              text: firstPage.text,
-              layout: firstPage.layout,
-              typos: [],
-              page_number: firstPage.page_number,
-            });
-          }
+          const firstPage = processedPages[0];
+          setHiddenLabels([]);
+          setSelectedIndex(null);
+          setData({
+            status: "success",
+            job_id: jobId,
+            clean_image: firstPage.clean_image,
+            text: firstPage.text,
+            layout: firstPage.layout,
+            typos: [],
+            page_number: firstPage.page_number,
+          });
         }
 
         setLoading(false);
@@ -247,7 +243,7 @@ export function useFileProcessing() {
 
           if (data.event === "page_completed") {
             addLog(
-              `Frontend: Page ${data.page_number}/${data.total_pages} processed`,
+              `Frontend: Page ${data.page_number} processed (${data.processed_pages}/${data.total_pages})`,
               "system",
             );
           } else {
@@ -276,7 +272,7 @@ export function useFileProcessing() {
   );
 
   const handleUpload = useCallback(
-    async (file: File, engine?: string) => {
+    async (file: File, settings: PreOcrSettings) => {
       setLoading(true);
       setIsOverlayOpen(true);
       setProgress(0);
@@ -286,7 +282,8 @@ export function useFileProcessing() {
 
       const formData = new FormData();
       formData.append("file", file);
-      if (engine) formData.append("engine", engine);
+      if (settings.pages !== undefined) formData.append("pages", settings.pages);
+      if (settings.engine) formData.append("engine", settings.engine);
 
       // Reset state for new upload
       clearLogs();
