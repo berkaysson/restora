@@ -283,3 +283,53 @@ def test_progress_counts_the_package_and_the_models_as_one_download():
     ]
     assert percent == [0, 25, 25, 100]
     assert setup.percent_downloaded(OcrEngineStatus("starting")) is None
+
+
+def test_an_engine_being_loaded_for_a_page_cannot_be_removed(tmp_path):
+    async def body(engines, workers):
+        await engines.start()
+        workers["accurate"].may_start.clear()
+        page = asyncio.ensure_future(engines.process_page("a.png", "accurate"))
+        await asyncio.sleep(0.01)
+        with pytest.raises(EngineBusyException):
+            await engines.remove("accurate")
+        workers["accurate"].may_start.set()
+        assert await page == "accurate"
+
+    run(tmp_path, body, BOTH)
+
+
+def test_a_page_whose_engine_is_removed_while_it_waits_is_read_by_the_other(tmp_path):
+    async def body(engines, workers):
+        await engines.start()
+        workers["fast"].may_read.clear()
+        reading = asyncio.ensure_future(engines.process_page("a.png", "fast"))
+        await asyncio.sleep(0.01)
+        waiting = asyncio.ensure_future(engines.process_page("b.png", "accurate"))
+        await asyncio.sleep(0.01)
+        await engines.remove("accurate")
+        workers["fast"].may_read.set()
+        assert await asyncio.gather(reading, waiting) == ["fast", "fast"]
+
+        workers["accurate"].may_start.clear()
+        await engines.install(["accurate"])
+        waiting = asyncio.ensure_future(engines.process_page("c.png", "accurate"))
+        await asyncio.sleep(0.01)
+        await engines.remove("accurate")
+        assert await waiting == "fast"
+
+    run(tmp_path, body, BOTH)
+
+
+def test_an_engine_a_page_waits_for_is_not_loaded_twice(tmp_path):
+    async def body(engines, workers):
+        await engines.start()
+        workers["accurate"].may_start.clear()
+        await engines.install(["accurate"])
+        page = asyncio.ensure_future(engines.process_page("a.png", "accurate"))
+        await asyncio.sleep(0.01)
+        workers["accurate"].may_start.set()
+        assert await page == "accurate"
+        assert workers["accurate"].starts == 1
+
+    run(tmp_path, body, {"wanted": ["fast"], "installed": ["fast"], "selected": "fast"})

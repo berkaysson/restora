@@ -22,7 +22,7 @@ import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Callable, Coroutine, Dict, List, Optional, Sequence, Set, Tuple
 
 from domain.exceptions.business_exceptions import EngineBusyException, UnknownEngineException
 from domain.interfaces import ILogger, IOCREngines
@@ -97,6 +97,8 @@ class OcrEngines(IOCREngines):
         self._active: Optional[str] = None
         self._in_use = 0
         self._turn = asyncio.Condition()
+        #: Pages waiting for an engine to be installed.
+        self._waiting: Dict[str, int] = {}
         if settings is None:
             self._wanted = self._installed = set(self._setups)
         else:
@@ -210,7 +212,8 @@ class OcrEngines(IOCREngines):
         engine = self._choose(self._selected if self._selected in self._installed else None)
         if engine is None or engine not in self._installed:
             return False
-        await self._take_turn(engine)
+        if not await self._take_turn(engine):
+            return False
         try:
             return self._setups[engine].worker.status().state == "ready"
         finally:
@@ -242,35 +245,52 @@ class OcrEngines(IOCREngines):
     async def process_page(
         self, image_path: str, engine: Optional[str] = None
     ) -> Tuple[str, OCRResult, LayoutData]:
-        chosen = self._choose(engine)
-        if chosen is None:
-            raise OCREngineException("No OCR engine is installed")
-        installing = self._installs.get(chosen)
-        if installing is not None:
-            await asyncio.wait({installing})  # a cancelled page does not stop it
-        if chosen not in self._installed:
-            raise OCREngineException(
-                self._errors.get(chosen) or "The OCR engine of this document is not installed"
-            )
-        await self._take_turn(chosen)
+        # An engine removed while the page waits for it: the other one reads the page.
+        while True:
+            chosen = self._choose(engine)
+            if chosen is None:
+                raise OCREngineException("No OCR engine is installed")
+            installing = self._installs.get(chosen)
+            if installing is not None:
+                self._waiting[chosen] = self._waiting.get(chosen, 0) + 1
+                try:
+                    await asyncio.wait({installing})  # a cancelled page does not stop it
+                finally:
+                    self._waiting[chosen] -= 1
+                if chosen not in self._wanted:
+                    continue
+            if chosen not in self._installed:
+                raise OCREngineException(
+                    self._errors.get(chosen) or "The OCR engine could not be installed"
+                )
+            if await self._take_turn(chosen):
+                break
         try:
             return await self._setups[chosen].worker.process_page(image_path)
         finally:
             await self._end_turn()
 
-    async def _take_turn(self, engine: str) -> None:
-        """Wait until ``engine`` may run, and have it running (if it can)."""
+    async def _take_turn(self, engine: str) -> bool:
+        """Wait until ``engine`` may run, and have it running (if it can).
+
+        Returns False if it was removed meanwhile.
+        """
         async with self._turn:
             await self._turn.wait_for(lambda: self._active == engine or self._in_use == 0)
             if engine not in self._installed:
-                raise OCREngineException("The OCR engine of this document was removed")
-            if self._active != engine:
-                if self._active is not None:
-                    await self._setups[self._active].worker.stop()
-                self._active = engine
-                # A failure is logged; the page then tries once more and reports it.
-                await self._setups[engine].worker.start()
-            self._in_use += 1
+                return False
+            self._in_use += 1  # before the start: it must not be removed meanwhile
+            try:
+                if self._active != engine:
+                    previous, self._active = self._active, engine
+                    if previous is not None:
+                        await _finish(self._setups[previous].worker.stop())
+                    # A failure is logged; the page then tries once more and reports it.
+                    await self._setups[engine].worker.start()
+            except BaseException:
+                self._in_use -= 1
+                raise
+            return True
 
     async def _end_turn(self) -> None:
         # Not interrupted by the cancellation that may have ended the page.
@@ -311,9 +331,14 @@ class OcrEngines(IOCREngines):
         self._save_settings()
         await self._log(f"System: OCR engine '{engine}' is installed.")
         async with self._turn:
-            if self._active is None:
-                self._active = engine  # it is running: the first page need not wait
-            elif self._active != engine:
+            if self._active == engine:
+                return
+            if self._active is None or (self._waiting.get(engine) and not self._in_use):
+                # It is running: the next page need not load it again.
+                previous, self._active = self._active, engine
+                if previous is not None:
+                    await self._setups[previous].worker.stop()
+            else:
                 await worker.stop()
 
     async def remove(self, engine: str) -> None:
@@ -350,6 +375,16 @@ class OcrEngines(IOCREngines):
         log.info(message)
         if self._logger is not None:
             await self._logger.log(message, "system")
+
+
+async def _finish(work: Coroutine) -> None:
+    """Await ``work`` to its end even if the waiting page is cancelled."""
+    task = asyncio.ensure_future(work)
+    try:
+        await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await task
+        raise
 
 
 def _retry(action: Callable[[], None]) -> None:
