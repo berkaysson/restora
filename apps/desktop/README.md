@@ -15,12 +15,15 @@ Where files are:
 | | Installed app | Debug build |
 |---|---|---|
 | Documents (`restora.db`, `uploads`) | `%APPDATA%/Restora` | `backend/` |
-| OCR worker (`surya-worker.exe`) | downloaded to `%LOCALAPPDATA%/Restora/worker` | `workers/surya/dist/surya-worker` |
-| Surya models (3 GB) | downloaded to `%LOCALAPPDATA%/Restora/models` | Surya's cache, `%LOCALAPPDATA%/datalab` |
+| OCR workers | downloaded to `%LOCALAPPDATA%/Restora/worker/<engine>` | `workers/surya/dist/surya-worker`; `workers/onnx/dist/onnx-worker` if it exists |
+| OCR models | downloaded to `%LOCALAPPDATA%/Restora/models/<engine>` | the workers' own caches |
 
-The installed app picks the worker package for the graphics card from
-`backend/infrastructure/ocr/worker_packages.json`: ROCm for a Radeon RX 9060
-(XT), else CPU. A broken download continues where it stopped, also after a
+There are two engines: `accurate` (Surya) and `fast` (ONNX Runtime). On the first
+start the app asks which to download; nothing is downloaded before that. The
+gear button installs and removes them later (`infrastructure/ocr/ocr_engines.py`).
+`backend/infrastructure/ocr/worker_packages.json` lists the packages. For Surya
+the app picks ROCm for a Radeon RX 9060 (XT), else CPU, where it is slow; the
+fast engine is then the recommended one. A broken download continues where it stopped, also after a
 restart. Uninstalling removes the worker and models; documents only if
 "delete application data" is ticked (`src-tauri/nsis/hooks.nsh`).
 
@@ -48,10 +51,10 @@ npm run build                              # installer: src-tauri/target/release
 
 1. `npm run build:worker`, and the CPU worker (see `workers/surya/README.md`),
    if the worker changed; then `workers/pack.py` for each.
-2. Upload `workers/surya/dist/packages/*.zip` to the GitHub release named in
-   `worker_packages.json` (`url`). Installed apps cannot start OCR before that.
+2. Upload the archives listed in `worker_packages.json` (made in
+   `workers/dist/packages`) to the GitHub release in its `url`. Installed apps cannot start OCR before that.
    Keep the older archives there: older app versions ask for them.
 3. `npm run build:api`, then `npm run build`.
 
-To try an installed app before the upload, serve `dist/packages` over HTTP and
+To try an installed app before the upload, serve `workers/dist/packages` over HTTP and
 set `RESTORA_OCR_PACKAGE_URL` to that address.

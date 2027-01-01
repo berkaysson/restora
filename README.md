@@ -20,7 +20,7 @@ leave the machine.
 ## Installing (Windows)
 
 `npm run build` in [`apps/desktop`](apps/desktop/README.md) makes the installer. On first start the app
-downloads the OCR engine (0.2 GB for the CPU, 1 GB for the GPU) and its models (3 GB); after
+asks which OCR engine to download: accurate (3.2 to 3.9 GB) or fast (0.2 GB), or both; after
 that it works offline.
 
 ## Structure
@@ -30,7 +30,8 @@ that it works offline.
 | [`apps/desktop`](apps/desktop/README.md) | Desktop app (Tauri): window, installer, starts the backend |
 | [`apps/frontend`](apps/frontend/README.md) | User interface (React, TypeScript, Vite, daisyUI) |
 | [`backend`](backend/README.md) | API, page queue and SQLite database (Python, FastAPI) |
-| [`workers/surya`](workers/surya/README.md) | OCR in its own process (Surya, PyTorch) |
+| [`workers/surya`](workers/surya/README.md) | The accurate OCR engine in its own process (Surya, PyTorch) |
+| [`workers/onnx`](workers/onnx/README.md) | The fast OCR engine (PP-OCR, ONNX Runtime) |
 | `contracts` | The protocol between the backend and the OCR worker |
 | [`benchmarks`](benchmarks/README.md) | Speed measurements and their history |
 
