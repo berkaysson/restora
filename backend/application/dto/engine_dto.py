@@ -14,7 +14,6 @@ class OcrEngineOptionDTO(BaseModel):
     download_size: int
     recommended: bool
     removable: bool
-    download: Optional[Literal["engine", "models"]] = None
     progress: Optional[int] = None
     error: Optional[str] = None
 

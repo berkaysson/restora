@@ -68,7 +68,7 @@ def run(tmp_path, body, saved=None):
         for id in ("accurate", "fast"):
             folders = (tmp_path / "worker" / id, tmp_path / "models" / id)
             workers[id] = Worker(id, folders)
-            setups.append(EngineSetup(id, workers[id], 100, id == "accurate", folders))
+            setups.append(EngineSetup(id, workers[id], 25, 75, id == "accurate", folders))
         settings = tmp_path / "worker" / "engines.json"
         if saved is not None:
             settings.parent.mkdir(parents=True, exist_ok=True)
@@ -114,7 +114,7 @@ def test_pages_wait_for_the_installation_and_progress_is_shown(tmp_path):
         await engines.install(["fast"])
         await asyncio.sleep(0.01)
         option = engines.overview().options[1]
-        assert (option.state, option.download, option.progress) == ("installing", "models", 40)
+        assert (option.state, option.progress) == ("installing", 55)  # 25 + 40% of 75
         assert engines.status().state == "downloading"
         page = asyncio.ensure_future(engines.process_page("a.png", engines.select("fast")))
         cancelled = asyncio.ensure_future(engines.process_page("b.png", "fast"))
@@ -273,3 +273,13 @@ def test_an_installation_from_before_the_choice_is_kept(tmp_path):
 def test_a_new_installation_has_nothing_to_adopt(tmp_path):
     adopt_earlier_installation(tmp_path / "worker", tmp_path / "models", tmp_path / "engines.json")
     assert list(tmp_path.iterdir()) == []
+
+
+def test_progress_counts_the_package_and_the_models_as_one_download():
+    setup = EngineSetup("fast", None, package_size=25, models_size=75)
+    percent = [
+        setup.percent_downloaded(OcrEngineStatus("downloading", download=what, progress=progress))
+        for what, progress in (("engine", 0), ("engine", 100), ("models", 0), ("models", 100))
+    ]
+    assert percent == [0, 25, 25, 100]
+    assert setup.percent_downloaded(OcrEngineStatus("starting")) is None

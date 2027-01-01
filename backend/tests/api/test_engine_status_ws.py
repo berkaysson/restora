@@ -53,7 +53,7 @@ def test_only_changes_are_sent(monkeypatch):
 
     fast = {
         "id": "fast", "state": "installed", "download_size": 5, "recommended": True, "removable": True,
-        "download": None, "progress": None, "error": None,
+        "progress": None, "error": None,
     }
     nothing = {
         "accelerator": None, "device_name": None, "download": None, "progress": None,

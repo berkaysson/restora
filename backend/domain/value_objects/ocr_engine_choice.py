@@ -19,8 +19,7 @@ class OcrEngineOption:
     recommended: bool
     #: False in development, where the engines come from the repository.
     removable: bool
-    #: While installing: percent of the current download, and what it is.
-    download: Optional[Literal["engine", "models"]] = None
+    #: While installing: percent of everything to download; None: not known yet.
     progress: Optional[int] = None
     #: Why it is "failed".
     error: Optional[str] = None

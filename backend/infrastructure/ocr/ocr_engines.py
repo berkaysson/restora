@@ -47,10 +47,26 @@ DELETE_DELAY = 0.5
 class EngineSetup:
     id: str
     worker: WorkerOcrEngine
-    download_size: int = 0
+    #: Bytes: the program's package, and the models.
+    package_size: int = 0
+    models_size: int = 0
     recommended: bool = False
     #: Everything the engine downloads. Empty: it is not ours to install or remove.
     folders: Tuple[Path, ...] = ()
+
+    @property
+    def download_size(self) -> int:
+        return self.package_size + self.models_size
+
+    def percent_downloaded(self, status: OcrEngineStatus) -> Optional[int]:
+        """Of the package and the models together."""
+        if status.progress is None:
+            return None
+        if status.download == "engine":
+            done = self.package_size * status.progress
+        else:
+            done = self.package_size * 100 + self.models_size * status.progress
+        return done // max(self.download_size, 1)
 
 
 class OcrEngines(IOCREngines):
@@ -75,6 +91,8 @@ class OcrEngines(IOCREngines):
         self._errors: Dict[str, str] = {}
         self._removing: Set[str] = set()
         self._installs: Dict[str, asyncio.Task] = {}
+        #: Percent last seen of each; kept while it is unpacked or checked.
+        self._progress: Dict[str, int] = {}
         #: The engine that may run, and how many pages it is reading.
         self._active: Optional[str] = None
         self._in_use = 0
@@ -152,13 +170,15 @@ class OcrEngines(IOCREngines):
         )
 
     def _option(self, setup: EngineSetup) -> OcrEngineOption:
-        download = progress = None
+        progress = None
         if setup.id in self._removing:
             state = "removing"
         elif setup.id in self._installs:
             state = "installing"
-            status = setup.worker.status()
-            download, progress = status.download, status.progress
+            percent = setup.percent_downloaded(setup.worker.status())
+            if percent is not None:
+                self._progress[setup.id] = percent
+            progress = self._progress.get(setup.id)
         elif setup.id in self._installed:
             state = "installed"
         elif setup.id in self._wanted:
@@ -171,7 +191,6 @@ class OcrEngines(IOCREngines):
             download_size=setup.download_size,
             recommended=setup.recommended,
             removable=bool(setup.folders),
-            download=download,
             progress=progress,
             error=self._errors.get(setup.id) if state == "failed" else None,
         )
@@ -277,6 +296,7 @@ class OcrEngines(IOCREngines):
 
     def _start_install(self, engine: str) -> None:
         self._errors.pop(engine, None)
+        self._progress.pop(engine, None)
         task = asyncio.ensure_future(self._install(engine))
         self._installs[engine] = task
         task.add_done_callback(lambda _: self._installs.pop(engine, None))

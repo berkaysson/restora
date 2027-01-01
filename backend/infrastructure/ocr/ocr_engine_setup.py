@@ -64,7 +64,8 @@ def _downloaded_engines(local: Path, logger: ILogger) -> OcrEngines:
                     installer=WorkerInstaller(worker_dir, url, package),
                     env={**os.environ, "MODEL_CACHE_DIR": str(models_dir)},
                 ),
-                download_size=package.size + models_sizes[engine],
+                package_size=package.size,
+                models_size=models_sizes[engine],
                 recommended=engine == recommended,
                 folders=(worker_dir, models_dir),
             )
