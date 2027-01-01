@@ -38,4 +38,9 @@ venv\Scripts\python.exe -m pip install -r requirements-build.txt
 venv\Scripts\python.exe -m PyInstaller --noconfirm onnx-worker.spec
 ```
 
-`dist/onnx-worker/` is 216 MB, 86 MB zipped.
+`dist/onnx-worker/` is 216 MB. The desktop app downloads it as a 73 MB archive,
+made and listed in the backend's `worker_packages.json` by:
+
+```powershell
+..\..\backend\venv\Scripts\python.exe ..\pack.py onnx dist/onnx-worker
+```

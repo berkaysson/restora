@@ -1,9 +1,10 @@
 """Archive a built worker so that the desktop app can download it.
 
-    python pack.py rocm-gfx1200 dist/surya-worker
-    python pack.py cpu dist/cpu/surya-worker
+    python workers/pack.py surya-rocm-gfx1200 workers/surya/dist/surya-worker
+    python workers/pack.py surya-cpu workers/surya/dist/cpu/surya-worker
+    python workers/pack.py onnx workers/onnx/dist/onnx-worker
 
-Writes ``dist/packages/<id>.zip`` and the package's entry in the backend's
+Writes ``workers/dist/packages/<id>.zip`` and the package's entry in the backend's
 ``worker_packages.json``. The archives then have to be uploaded to the address
 in that file. Needs Python 3.14 or later, like the backend that unpacks them
 (Zstandard, which unpacks several times faster than LZMA).
@@ -16,13 +17,15 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PACKAGE_LIST = HERE.parents[1] / "backend/infrastructure/ocr/worker_packages.json"
+PACKAGE_LIST = HERE.parent / "backend/infrastructure/ocr/worker_packages.json"
 LEVEL = 15
 
-#: PCI ids of the graphics cards each package is for; none: any machine.
+#: For each package: the engine it runs, its program, and the PCI ids of the
+#: graphics cards it is for (none: any machine).
 VARIANTS = {
-    "rocm-gfx1200": ["1002:7590"],  # Radeon RX 9060 (XT)
-    "cpu": [],
+    "surya-rocm-gfx1200": ("accurate", "surya-worker.exe", ["1002:7590"]),  # Radeon RX 9060 (XT)
+    "surya-cpu": ("accurate", "surya-worker.exe", []),
+    "onnx": ("fast", "onnx-worker.exe", []),
 }
 
 
@@ -41,12 +44,15 @@ def pack(variant: str, folder: Path, output: Path, level: int = LEVEL) -> dict:
     with open(temporary, "rb") as file:
         digest = hashlib.file_digest(file, "sha256").hexdigest()
     # The id changes with the content, so the app notices a new package.
-    package_id = f"surya-{variant}-{digest[:8]}"
+    package_id = f"{variant}-{digest[:8]}"
+    engine, exe, gpus = VARIANTS[variant]
     archive_path = output / f"{package_id}.zip"
     temporary.replace(archive_path)
     return {
         "id": package_id,
-        "gpus": VARIANTS[variant],
+        "engine": engine,
+        "exe": exe,
+        "gpus": gpus,
         "size": archive_path.stat().st_size,
         "installed_size": installed_size,
         "sha256": digest,
@@ -55,7 +61,7 @@ def pack(variant: str, folder: Path, output: Path, level: int = LEVEL) -> dict:
 
 def update_list(path: Path, variant: str, entry: dict) -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
-    prefix = f"surya-{variant}-"
+    prefix = f"{variant}-"
     others = [p for p in data["packages"] if not p["id"].startswith(prefix)]
     data["packages"] = sorted([*others, entry], key=lambda p: p["id"])
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -64,10 +70,11 @@ def update_list(path: Path, variant: str, entry: dict) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("variant", choices=VARIANTS)
-    parser.add_argument("folder", type=Path, help="folder with surya-worker.exe")
+    parser.add_argument("folder", type=Path, help="folder with the worker's exe")
     args = parser.parse_args()
-    if not (args.folder / "surya-worker.exe").exists():
-        parser.error(f"no surya-worker.exe in {args.folder}")
+    exe = VARIANTS[args.variant][1]
+    if not (args.folder / exe).exists():
+        parser.error(f"no {exe} in {args.folder}")
     entry = pack(args.variant, args.folder, HERE / "dist" / "packages")
     update_list(PACKAGE_LIST, args.variant, entry)
     print(json.dumps(entry, indent=2))

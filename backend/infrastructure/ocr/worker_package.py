@@ -1,9 +1,9 @@
-"""Install the packaged OCR worker (surya-worker.exe) on first use.
+"""Install a packaged OCR worker when the user asks for its engine.
 
-The package contains a torch build for one kind of hardware and weighs up to
-2.5 GB, so it is not part of the installer: the app downloads the one for this
-machine. ``worker_packages.json`` lists them; ``workers/surya/pack.py`` makes
-the archives and fills it in.
+Surya's package contains a torch build for one kind of hardware and weighs up
+to 2.5 GB, so workers are not part of the installer: the app downloads the one
+for this machine. ``worker_packages.json`` lists them; ``workers/pack.py``
+makes the archives and fills it in.
 """
 
 import ctypes
@@ -21,14 +21,13 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Sequence, Tuple
+from typing import Callable, Dict, List, Sequence, Tuple
 
 from infrastructure.exceptions import OCREngineException
 
 log = logging.getLogger(__name__)
 
 PACKAGE_LIST = Path(__file__).with_name("worker_packages.json")
-EXE_NAME = "surya-worker.exe"
 
 #: Where the archives are, instead of the published address (tests, mirrors).
 URL_ENV = "RESTORA_OCR_PACKAGE_URL"
@@ -54,6 +53,8 @@ class WorkerPackage:
     size: int
     installed_size: int
     sha256: str
+    engine: str = "accurate"
+    exe: str = "surya-worker.exe"
 
 
 def read_package_list(path: Path = PACKAGE_LIST) -> Tuple[str, List[WorkerPackage]]:
@@ -61,6 +62,11 @@ def read_package_list(path: Path = PACKAGE_LIST) -> Tuple[str, List[WorkerPackag
     data = json.loads(path.read_text(encoding="utf-8"))
     packages = [WorkerPackage(**{**entry, "gpus": tuple(entry["gpus"])}) for entry in data["packages"]]
     return data["url"], packages
+
+
+def read_models_sizes(path: Path = PACKAGE_LIST) -> Dict[str, int]:
+    """Bytes of models each engine downloads besides its package."""
+    return json.loads(path.read_text(encoding="utf-8"))["models_size"]
 
 
 def installed_gpus() -> List[str]:
@@ -123,8 +129,9 @@ class WorkerInstaller:
         """
         self._cancelled.clear()
         target = self._folder / self._package.id
-        if (target / EXE_NAME).exists():
-            return target / EXE_NAME
+        exe = target / self._package.exe
+        if exe.exists():
+            return exe
         archive = self._folder / f"{self._package.id}.zip.part"
         try:
             self._folder.mkdir(parents=True, exist_ok=True)
@@ -134,7 +141,7 @@ class WorkerInstaller:
         except (OSError, http.client.HTTPException, zipfile.BadZipFile) as error:
             raise PackageError(f"OCR package could not be installed: {error}") from error
         self._remove_all_but(target)
-        return target / EXE_NAME
+        return exe
 
     def _check_space(self, archive: Path) -> None:
         have = archive.stat().st_size if archive.exists() else 0

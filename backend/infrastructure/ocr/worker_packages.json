@@ -1,8 +1,23 @@
 {
   "url": "https://github.com/berkaysson/restora/releases/download/ocr-worker-v1",
+  "models_size": {
+    "accurate": 2960000000,
+    "fast": 148433768
+  },
   "packages": [
     {
+      "id": "onnx-7e6e66fe",
+      "engine": "fast",
+      "exe": "onnx-worker.exe",
+      "gpus": [],
+      "size": 72590092,
+      "installed_size": 226065760,
+      "sha256": "7e6e66feb37e4869bbe3ef1ea0bdd3e726ba6595790e4fe626f9e5792b47dda4"
+    },
+    {
       "id": "surya-cpu-8ba7fbe7",
+      "engine": "accurate",
+      "exe": "surya-worker.exe",
       "gpus": [],
       "size": 217617408,
       "installed_size": 682662690,
@@ -10,6 +25,8 @@
     },
     {
       "id": "surya-rocm-gfx1200-44716b5c",
+      "engine": "accurate",
+      "exe": "surya-worker.exe",
       "gpus": [
         "1002:7590"
       ],

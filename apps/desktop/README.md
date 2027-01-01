@@ -47,7 +47,7 @@ npm run build                              # installer: src-tauri/target/release
 ## Releasing
 
 1. `npm run build:worker`, and the CPU worker (see `workers/surya/README.md`),
-   if the worker changed; then `pack.py` for each.
+   if the worker changed; then `workers/pack.py` for each.
 2. Upload `workers/surya/dist/packages/*.zip` to the GitHub release named in
    `worker_packages.json` (`url`). Installed apps cannot start OCR before that.
    Keep the older archives there: older app versions ask for them.

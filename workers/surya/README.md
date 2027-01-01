@@ -66,12 +66,12 @@ The CPU package comes from its own environment, `backend/venv-cpu` (Python
 ..\..\backend\venv-cpu\Scripts\python.exe -m PyInstaller --noconfirm --distpath dist/cpu --workpath build/cpu surya-worker.spec
 ```
 
-The desktop app downloads these packages. `pack.py` archives them into
-`dist/packages/` and lists them in the backend's `worker_packages.json`:
+The desktop app downloads these packages. `workers/pack.py` archives them
+into `workers/dist/packages/` and lists them in the backend's `worker_packages.json`:
 
 ```powershell
-..\..\backend\venv\Scripts\python.exe pack.py rocm-gfx1200 dist/surya-worker
-..\..\backend\venv\Scripts\python.exe pack.py cpu dist/cpu/surya-worker
+..\..\backend\venv\Scripts\python.exe ..\pack.py surya-rocm-gfx1200 dist/surya-worker
+..\..\backend\venv\Scripts\python.exe ..\pack.py surya-cpu dist/cpu/surya-worker
 ```
 
 ## Tests

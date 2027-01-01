@@ -15,6 +15,7 @@ from infrastructure.ocr.worker_package import (
     WorkerInstaller,
     WorkerPackage,
     choose_package,
+    read_models_sizes,
     read_package_list,
 )
 
@@ -23,7 +24,7 @@ CPU = WorkerPackage("cpu-1", (), 1, 1, "")
 CONTENT = {"surya-worker.exe": b"exe", "_internal/torch.dll": bytes(range(256)) * 12000}
 
 
-#: As in workers/surya/pack.py; Python 3.12 (venv-gpu) does not have it yet.
+#: As in workers/pack.py; Python 3.12 (venv-gpu) does not have it yet.
 COMPRESSION = getattr(zipfile, "ZIP_ZSTANDARD", zipfile.ZIP_DEFLATED)
 
 
@@ -103,7 +104,9 @@ def test_the_package_for_the_graphics_card_is_chosen_else_the_general_one():
 def test_the_published_list_has_a_package_for_any_machine():
     url, packages = read_package_list()
     assert url.startswith("https://")
-    assert choose_package(packages, []).gpus == ()
+    for engine in ("accurate", "fast"):
+        assert choose_package([p for p in packages if p.engine == engine], []).gpus == ()
+        assert read_models_sizes()[engine] > 0
     assert all(re.fullmatch(r"[0-9a-f]{64}", package.sha256) for package in packages)
 
 
