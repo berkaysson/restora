@@ -1,7 +1,3 @@
-import os
-from pathlib import Path
-from typing import Optional
-
 from fastapi import Depends
 from infrastructure.database.sqlite_document_repository import SqliteDocumentRepository
 from infrastructure.storage.local_file_storage import LocalFileStorage
@@ -9,14 +5,8 @@ from infrastructure.queue.async_processing_queue import AsyncProcessingQueue
 from infrastructure.notifications.websocket_notification_service import (
     WebSocketNotificationService,
 )
-from infrastructure.ocr.worker_ocr_engine import EXE_ENV, WorkerOcrEngine
-from infrastructure.ocr.worker_package import (
-    URL_ENV,
-    WorkerInstaller,
-    choose_package,
-    installed_gpus,
-    read_package_list,
-)
+from infrastructure.ocr.ocr_engine_setup import create_ocr_engines
+from infrastructure.ocr.ocr_engines import OcrEngines
 from infrastructure.logging.websocket_logger import WebSocketLogger
 from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
 from application.use_cases.upload_document import UploadDocumentUseCase
@@ -27,11 +17,9 @@ from application.use_cases.get_document import GetDocumentUseCase
 from application.use_cases.delete_document import DeleteDocumentUseCase
 from application.use_cases.cancel_document import CancelDocumentUseCase
 from application.use_cases.get_ocr_engine_status import GetOcrEngineStatusUseCase
+from application.use_cases.manage_ocr_engines import ManageOcrEnginesUseCase
 from application.use_cases.ingest_external_log import IngestExternalLogUseCase
 from application.use_cases.recover_unfinished_pages import RecoverUnfinishedPagesUseCase
-
-#: Folder for downloaded programs and models; set by the desktop app only.
-LOCAL_DIR_ENV = "RESTORA_LOCAL_DIR"
 
 # Singletons
 _repository_instance = None
@@ -63,22 +51,12 @@ def get_notification_service() -> WebSocketNotificationService:
     return _notification_service_instance
 
 
-def get_ocr_engine() -> WorkerOcrEngine:
-    """OCR runs in the Surya worker process; main.py starts and stops it."""
+def get_ocr_engine() -> OcrEngines:
+    """OCR runs in worker processes; main.py starts and stops them."""
     global _ocr_engine_instance
     if _ocr_engine_instance is None:
-        _ocr_engine_instance = WorkerOcrEngine(logger=get_logger(), installer=_worker_installer())
+        _ocr_engine_instance = create_ocr_engines(get_logger())
     return _ocr_engine_instance
-
-
-def _worker_installer() -> Optional[WorkerInstaller]:
-    """The desktop app downloads its OCR worker; development runs the one it has."""
-    local_dir = os.environ.get(LOCAL_DIR_ENV)
-    if not local_dir or os.environ.get(EXE_ENV):
-        return None
-    url, packages = read_package_list()
-    package = choose_package(packages, installed_gpus())
-    return WorkerInstaller(Path(local_dir) / "worker", os.environ.get(URL_ENV) or url, package)
 
 
 def get_logger() -> WebSocketLogger:
@@ -122,14 +100,17 @@ def get_upload_use_case(
     storage: LocalFileStorage = Depends(get_storage),
     task_queue: AsyncProcessingQueue = Depends(get_task_queue),
     rasterizer: PdfiumRasterizer = Depends(get_rasterizer),
+    engines: OcrEngines = Depends(get_ocr_engine),
 ) -> UploadDocumentUseCase:
-    return UploadDocumentUseCase(repository, storage, task_queue, rasterizer=rasterizer)
+    return UploadDocumentUseCase(
+        repository, storage, task_queue, rasterizer=rasterizer, engines=engines
+    )
 
 
 def get_process_page_use_case(
     repository: SqliteDocumentRepository = Depends(get_repository),
     storage: LocalFileStorage = Depends(get_storage),
-    ocr_engine: WorkerOcrEngine = Depends(get_ocr_engine),
+    ocr_engine: OcrEngines = Depends(get_ocr_engine),
     notification_service: WebSocketNotificationService = Depends(
         get_notification_service
     ),
@@ -194,9 +175,15 @@ def get_recover_unfinished_pages_use_case() -> RecoverUnfinishedPagesUseCase:
 
 
 def get_ocr_engine_status_use_case(
-    ocr_engine: WorkerOcrEngine = Depends(get_ocr_engine),
+    ocr_engine: OcrEngines = Depends(get_ocr_engine),
 ) -> GetOcrEngineStatusUseCase:
     return GetOcrEngineStatusUseCase(ocr_engine)
+
+
+def get_manage_ocr_engines_use_case(
+    engines: OcrEngines = Depends(get_ocr_engine),
+) -> ManageOcrEnginesUseCase:
+    return ManageOcrEnginesUseCase(engines)
 
 
 def get_ingest_external_log_use_case(

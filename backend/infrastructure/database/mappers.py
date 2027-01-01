@@ -62,6 +62,7 @@ class DatabaseMapper:
             file_path=row["file_path"],
             status=DocumentStatus(row["status"]),
             processed_pages=row["processed_pages"] or 0,
+            engine=row["engine"],
             pages=pages,
             created_at=_utc(row["created_at"]),
             updated_at=_utc(row["updated_at"]),

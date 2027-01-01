@@ -41,14 +41,15 @@ class SqliteDocumentRepository(IDocumentRepository):
             with conn:
                 # 1. Document tablosuna kaydet/güncelle
                 conn.execute(
-                    """INSERT INTO documents (id, filename, total_pages, processed_pages, status, file_path)
-                       VALUES (?, ?, ?, ?, ?, ?)
+                    """INSERT INTO documents (id, filename, total_pages, processed_pages, status, file_path, engine)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)
                        ON CONFLICT(id) DO UPDATE SET
                        processed_pages = excluded.processed_pages,
                        status = excluded.status,
                        updated_at = CURRENT_TIMESTAMP""",
                     (document.id, document.filename, document.total_pages, 
-                     document.processed_pages, document.status.value, document.file_path)
+                     document.processed_pages, document.status.value, document.file_path,
+                     document.engine)
                 )
 
                 # 2. Page'leri kaydet/güncelle

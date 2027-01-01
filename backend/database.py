@@ -45,6 +45,10 @@ def init_db() -> None:
         )"""
     )
 
+    # Added after the first release; older documents have no engine.
+    if "engine" not in [row[1] for row in c.execute("PRAGMA table_info(documents)")]:
+        c.execute("ALTER TABLE documents ADD COLUMN engine TEXT")
+
     # Processed pages table with detailed tracking
     c.execute(
         """CREATE TABLE IF NOT EXISTS processed_pages (

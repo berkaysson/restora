@@ -310,3 +310,13 @@ def test_failure_after_document_deleted_is_ignored(repository, storage, notifica
 
     assert repository.get_by_id(document.id) is None
     assert notifications.events() == ["page_started"]
+
+
+def test_a_page_is_read_with_the_engine_of_its_document(
+    repository, storage, ocr_engine, notifications, png_bytes
+):
+    document = _seed(repository, storage, "sayfa.png", png_bytes, total_pages=1)
+    document.engine = "accurate"
+    repository.save(document)
+    _run(repository, storage, ocr_engine, notifications, document, 1)
+    assert ocr_engine.engines == ["accurate"]

@@ -340,7 +340,8 @@ def test_status_shows_the_model_download(make_engine, monkeypatch):
     seen, started = _statuses_during_start(make_engine(download=True))
     assert started
     assert OcrEngineStatus("downloading", download="models", progress=25) in seen
-    assert seen[-1].state == "starting"  # loading after the download
+    before_ready = [status.state for status in seen if status.state != "ready"]
+    assert before_ready[-1] == "starting"  # loading after the download
 
 
 def test_the_worker_is_installed_first(make_engine, tmp_path):

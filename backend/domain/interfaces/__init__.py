@@ -1,10 +1,11 @@
 from abc import ABC, abstractmethod
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.value_objects.document_status import DocumentStatus
 from domain.value_objects.ocr_capabilities import OcrCapabilities
 from domain.value_objects.ocr_engine_status import OcrEngineStatus
+from domain.value_objects.ocr_engine_choice import OcrEngineOverview
 from domain.value_objects.ocr_result import OCRResult, LayoutData
 
 class IDocumentRepository(ABC):
@@ -102,7 +103,10 @@ class IPageRasterizer(ABC):
 
 class IOCREngine(ABC):
     @abstractmethod
-    async def process_page(self, image_path: str) -> Tuple[str, OCRResult, LayoutData]:
+    async def process_page(
+        self, image_path: str, engine: Optional[str] = None
+    ) -> Tuple[str, OCRResult, LayoutData]:
+        """Read a page; ``engine`` is the document's choice where there are several."""
         pass
 
     @abstractmethod
@@ -114,6 +118,40 @@ class IOCREngine(ABC):
     def status(self) -> OcrEngineStatus:
         """Current state and device; never starts the engine."""
         pass
+
+
+class IOCREngines(IOCREngine):
+    """The engines the user can choose between; reads each page with the right one."""
+
+    @abstractmethod
+    def overview(self) -> OcrEngineOverview:
+        """Every engine, whether it is installed, and the last choice."""
+        pass
+
+    @abstractmethod
+    async def install(self, engines: Sequence[str]) -> None:
+        """Start downloading these engines; returns at once.
+
+        Raises:
+            UnknownEngineException, EngineBusyException
+        """
+        pass
+
+    @abstractmethod
+    async def remove(self, engine: str) -> None:
+        """Delete an engine and its models.
+
+        Raises:
+            UnknownEngineException, EngineBusyException: it is reading a page.
+        """
+        pass
+
+    @abstractmethod
+    def select(self, engine: Optional[str]) -> Optional[str]:
+        """The engine for a new document: ``engine`` if it can be used, else the
+        last choice. Remembers it. None: no engine is installed."""
+        pass
+
 
 class ITaskQueue(ABC):
     @abstractmethod

@@ -6,7 +6,7 @@ kaydetmeden yaptığı değişiklikler, SQLite'ta olduğu gibi, kalıcı hale ge
 """
 
 import copy
-from typing import Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import Awaitable, Callable, Dict, List, Optional, Sequence, Tuple
 
 from domain.entities.document import Document
 from domain.entities.page import Page
@@ -14,11 +14,12 @@ from domain.interfaces import (
     IDocumentRepository,
     ILogger,
     INotificationService,
-    IOCREngine,
+    IOCREngines,
     ITaskQueue,
 )
 from domain.value_objects.document_status import DocumentStatus
 from domain.value_objects.ocr_capabilities import OcrCapabilities
+from domain.value_objects.ocr_engine_choice import OcrEngineOption, OcrEngineOverview
 from domain.value_objects.ocr_engine_status import OcrEngineStatus
 from domain.value_objects.ocr_result import LayoutData, OCRResult
 
@@ -147,7 +148,7 @@ class FakeLogger(ILogger):
         self.messages.append((source, message))
 
 
-class FakeOCREngine(IOCREngine):
+class FakeOCREngine(IOCREngines):
     """Sabit bir sonuç döner; `before_return` ile OCR sırasında olan şeyler taklit edilir."""
 
     def __init__(
@@ -169,9 +170,14 @@ class FakeOCREngine(IOCREngine):
         self.error = error
         self.before_return = before_return
         self.calls: List[str] = []
+        #: The engine each page was read with.
+        self.engines: List[Optional[str]] = []
 
-    async def process_page(self, image_path: str) -> Tuple[str, OCRResult, LayoutData]:
+    async def process_page(
+        self, image_path: str, engine: Optional[str] = None
+    ) -> Tuple[str, OCRResult, LayoutData]:
         self.calls.append(image_path)
+        self.engines.append(engine)
         if self.before_return:
             await self.before_return(image_path)
         if self.error:
@@ -184,3 +190,15 @@ class FakeOCREngine(IOCREngine):
 
     def status(self) -> OcrEngineStatus:
         return OcrEngineStatus("ready", "cpu")
+
+    def overview(self) -> OcrEngineOverview:
+        return OcrEngineOverview((OcrEngineOption("fast", "installed", 5, True, True),), "fast")
+
+    async def install(self, engines: Sequence[str]) -> None:
+        pass
+
+    async def remove(self, engine: str) -> None:
+        pass
+
+    def select(self, engine: Optional[str]) -> Optional[str]:
+        return engine or "fast"

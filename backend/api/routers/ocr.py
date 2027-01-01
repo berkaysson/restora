@@ -1,5 +1,5 @@
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
-from typing import List
+from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException
+from typing import List, Optional
 from application.use_cases.upload_document import UploadDocumentUseCase
 from application.use_cases.reprocess_document import ReprocessDocumentUseCase
 from application.use_cases.list_documents import ListDocumentsUseCase
@@ -19,6 +19,7 @@ router = APIRouter(prefix="/ocr", tags=["OCR"])
 @router.post("/upload", response_model=DocumentDTO)
 async def upload_document(
     file: UploadFile = File(...),
+    engine: Optional[str] = Form(None),
     use_case: UploadDocumentUseCase = Depends(get_upload_use_case)
 ):
     """
@@ -27,7 +28,7 @@ async def upload_document(
     """
     try:
         content = await file.read()
-        result = await use_case.execute(file.filename, content)
+        result = await use_case.execute(file.filename, content, engine)
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e

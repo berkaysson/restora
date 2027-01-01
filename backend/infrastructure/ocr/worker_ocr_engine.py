@@ -262,7 +262,7 @@ class WorkerProcess:
 
 
 class WorkerOcrEngine(IOCREngine):
-    """IOCREngine backed by the Surya worker process."""
+    """IOCREngine backed by one worker process."""
 
     def __init__(
         self,
@@ -319,6 +319,8 @@ class WorkerOcrEngine(IOCREngine):
         self._monitor: Optional[asyncio.Task] = None
         self._stopping = False
         self._capabilities: Optional[OcrCapabilities] = None
+        #: Why the last :meth:`start` failed.
+        self.error: Optional[str] = None
         #: What is being downloaded and how far it is, in percent.
         self._download: Optional[Tuple[str, int]] = None
 
@@ -331,9 +333,11 @@ class WorkerOcrEngine(IOCREngine):
         and pages fail until a later attempt succeeds.
         """
         self._stopping = False
+        self.error = None
         try:
             await self._ensure_worker()
-        except OCREngineException:
+        except OCREngineException as error:
+            self.error = str(error)
             return False
         finally:
             if self._monitor is None:
@@ -349,6 +353,7 @@ class WorkerOcrEngine(IOCREngine):
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
         self._monitor = None
+        self._starts.clear()  # the limit is for crashes, not for stopping on purpose
         worker, self._worker, self._ready = self._worker, None, False
         if worker is not None:
             await worker.stop()
@@ -507,7 +512,10 @@ class WorkerOcrEngine(IOCREngine):
 
     # -- OCR -------------------------------------------------------------------
 
-    async def process_page(self, image_path: str) -> Tuple[str, OCRResult, LayoutData]:
+    async def process_page(
+        self, image_path: str, engine: Optional[str] = None
+    ) -> Tuple[str, OCRResult, LayoutData]:
+        # This is one engine: there is nothing to choose.
         # The worker runs in another directory.
         path = os.path.abspath(image_path)
         for attempt in (1, 2):

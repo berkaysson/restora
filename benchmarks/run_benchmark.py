@@ -257,7 +257,7 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
         layout, text = _synthetic_layout()
 
         class NullOCREngine(IOCREngine):
-            async def process_page(self, image_path):
+            async def process_page(self, image_path, engine=None):
                 return image_path, OCRResult(text, 0.9, 0.0), layout
 
             def status(self):
@@ -279,7 +279,7 @@ async def _run_pipeline(args, stats: Stats, workdir: Path) -> dict:
         ocr._group_lines_into_blocks = stats.wrap_sync("grouping", ocr._group_lines_into_blocks)
 
         class InProcessOCREngine(IOCREngine):
-            async def process_page(self, image_path):
+            async def process_page(self, image_path, engine=None):
                 text, layout = await ocr.run_ocr(image_path)
                 return (image_path, *page_from_worker(text, layout))
 

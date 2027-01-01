@@ -27,3 +27,15 @@ def test_init_db_is_idempotent(sqlite_db):
             for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
     assert {"documents", "processed_pages"} <= tables
+
+
+def test_a_database_from_before_the_engine_choice_gets_the_column(sqlite_db):
+    with sqlite3.connect(sqlite_db) as conn:
+        conn.execute("ALTER TABLE documents DROP COLUMN engine")
+        conn.execute("INSERT INTO documents (id, filename, total_pages) VALUES ('old', 'a.pdf', 1)")
+    database.init_db()
+    conn = database.get_db_connection()
+    try:
+        assert conn.execute("SELECT engine FROM documents").fetchone()["engine"] is None
+    finally:
+        conn.close()

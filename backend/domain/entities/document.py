@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import List
+from typing import List, Optional
 from datetime import datetime, timezone
 from domain.value_objects.document_status import DocumentStatus
 from domain.entities.page import Page
@@ -17,6 +17,8 @@ class Document:
     file_path: str
     status: DocumentStatus = DocumentStatus.PENDING
     processed_pages: int = 0
+    #: OCR engine chosen for it; None: whichever is installed (older documents).
+    engine: Optional[str] = None
     pages: List[Page] = field(default_factory=list)
     created_at: datetime = field(default_factory=_now)
     updated_at: datetime = field(default_factory=_now)

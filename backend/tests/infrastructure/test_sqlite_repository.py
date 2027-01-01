@@ -248,3 +248,11 @@ def test_timestamps_are_read_as_utc(repo):
     for timestamp in (document.created_at, document.updated_at):
         assert timestamp.utcoffset() == timedelta(0)
         assert abs(now - timestamp) < timedelta(minutes=1)
+
+
+def test_the_chosen_engine_is_kept(repo):
+    document = _document()
+    document.engine = "fast"
+    repo.save(document)
+    repo.save(repo.get_by_id("job-1"))
+    assert repo.get_by_id("job-1").engine == repo.get_summary("job-1").engine == "fast"

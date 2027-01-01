@@ -1,8 +1,15 @@
 import uuid
 import os
+from typing import Optional
 from domain.entities.document import Document
 from domain.entities.page import Page
-from domain.interfaces import IDocumentRepository, IFileStorage, IPageRasterizer, ITaskQueue
+from domain.interfaces import (
+    IDocumentRepository,
+    IFileStorage,
+    IOCREngines,
+    IPageRasterizer,
+    ITaskQueue,
+)
 from application.dto.document_dto import DocumentDTO
 
 class UploadDocumentUseCase:
@@ -15,13 +22,17 @@ class UploadDocumentUseCase:
         task_queue: ITaskQueue,
         *,
         rasterizer: IPageRasterizer,
+        engines: Optional[IOCREngines] = None,
     ):
         self.repository = repository
         self.storage = storage
         self.task_queue = task_queue
         self.rasterizer = rasterizer
+        self.engines = engines
 
-    async def execute(self, filename: str, content: bytes) -> DocumentDTO:
+    async def execute(
+        self, filename: str, content: bytes, engine: Optional[str] = None
+    ) -> DocumentDTO:
         # 1. Dosya tipi kontrolü
         allowed_extensions = [".pdf", ".png", ".jpg", ".jpeg"]
         ext = os.path.splitext(filename)[1].lower()
@@ -44,7 +55,8 @@ class UploadDocumentUseCase:
             id=job_id,
             filename=filename,
             total_pages=total_pages,
-            file_path=file_path
+            file_path=file_path,
+            engine=self.engines.select(engine) if self.engines else engine,
         )
         for i in range(1, total_pages + 1):
             document.pages.append(Page(document_id=job_id, page_number=i))

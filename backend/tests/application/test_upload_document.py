@@ -52,3 +52,13 @@ def test_unreadable_pdf_falls_back_to_one_page(repository, storage, task_queue):
     )
     assert dto.total_pages == 1
     assert len(task_queue.enqueued) == 1
+
+
+def test_the_document_remembers_the_engine_it_is_read_with(
+    repository, storage, task_queue, ocr_engine, png_bytes
+):
+    use_case = _use_case(repository, storage, task_queue)
+    use_case.engines = ocr_engine
+    assert asyncio.run(use_case.execute("a.png", png_bytes, "accurate")).engine == "accurate"
+    dto = asyncio.run(use_case.execute("b.png", png_bytes))
+    assert repository.get_by_id(dto.id).engine == "fast"  # the last choice

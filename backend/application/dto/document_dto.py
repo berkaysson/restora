@@ -64,6 +64,7 @@ class DocumentDTO(BaseModel):
     file_path: str
     status: DocumentStatus
     processed_pages: int
+    engine: Optional[str] = None
     pages: List[PageDTO] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
@@ -78,6 +79,7 @@ class DocumentDTO(BaseModel):
             file_path=document.file_path,
             status=document.status,
             processed_pages=document.processed_pages,
+            engine=document.engine,
             pages=[PageDTO.from_page(p) for p in document.pages],
             created_at=document.created_at,
             updated_at=document.updated_at,

@@ -109,7 +109,7 @@ class ProcessPageUseCase:
 
             # 3. OCR Motorunu çağır
             processed_image_path, ocr_result, layout_data = await self.ocr_engine.process_page(
-                page_image_path
+                page_image_path, document.engine
             )
 
             # Check if document was deleted or cancelled during OCR processing
