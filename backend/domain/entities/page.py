@@ -14,6 +14,11 @@ class Page:
     layout_data: Optional[LayoutData] = None
     error_message: Optional[str] = None
 
+    @property
+    def stored_image_path(self) -> str:
+        """Kalıcı sayfa resminin frontend'e verilen göreli URL yolu."""
+        return f"uploads/{self.document_id}/pages/page_{self.page_number:03d}.png"
+
     def mark_as_processing(self) -> None:
         self.status = DocumentStatus.PROCESSING
 

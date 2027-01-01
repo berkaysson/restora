@@ -1,3 +1,4 @@
+import asyncio
 import os
 import json
 from domain.interfaces import IDocumentRepository, IFileStorage, ILogger, ITaskQueue
@@ -77,9 +78,11 @@ class ReprocessDocumentUseCase:
                 try:
                     ocr_result, layout_data = self._load_ocr_json(ocr_path)
 
-                    # Resim dosyası yolunu bul (pages/page_001.png)
-                    img_path = os.path.join(job_dir, "pages", f"page_{page.page_number:03d}.png")
-                    final_img_path = f"uploads/{job_id}/pages/page_{page.page_number:03d}.png" if os.path.exists(img_path) else ""
+                    # Sayfa resmi (pages/page_001.png); yüklenen resimlerde eksikse oluşturulur
+                    has_image = await asyncio.to_thread(
+                        self.storage.ensure_page_image, job_id, page.page_number, document.file_path
+                    )
+                    final_img_path = page.stored_image_path if has_image else ""
 
                     page.mark_as_completed(final_img_path, ocr_result, layout_data)
                     document.processed_pages += 1

@@ -66,11 +66,11 @@ class TestDelete:
 class TestQueries:
     def test_get_document(self, repository, storage):
         document = _seed(repository, storage)
-        dto = asyncio.run(GetDocumentUseCase(repository).execute(document.id))
+        dto = asyncio.run(GetDocumentUseCase(repository, storage, logger=FakeLogger()).execute(document.id))
         assert dto.id == document.id
 
-    def test_get_missing_document_returns_none(self, repository):
-        assert asyncio.run(GetDocumentUseCase(repository).execute("yok")) is None
+    def test_get_missing_document_returns_none(self, repository, storage):
+        assert asyncio.run(GetDocumentUseCase(repository, storage, logger=FakeLogger()).execute("yok")) is None
 
     def test_list_documents(self, repository, storage):
         _seed(repository, storage, "a")

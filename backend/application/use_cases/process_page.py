@@ -1,3 +1,4 @@
+import asyncio
 import os
 import time
 import shutil
@@ -96,17 +97,20 @@ class ProcessPageUseCase:
                     "total_pages": document.total_pages
                 })
 
-            # 2. PDF ise bu sayfayı resme çevir ve kalıcı konuma kaydet
+            # 2. Sayfa resmini kalıcı konumuna (pages/page_001.png) kaydet
+            final_image_path = self.storage.get_page_image_path(job_id, page_number)
             ext = os.path.splitext(file_path)[1].lower()
             if ext == ".pdf":
-                # Sayfayı doğrudan kalıcı konumuna (pages/page_001.png) rasterize et
-                final_image_path = self.storage.get_page_image_path(job_id, page_number)
                 page_image_path = await self.rasterizer.rasterize_page(
                     file_path, page_number, final_image_path
                 )
             else:
-                # Resim dosyası ise doğrudan kullan
-                page_image_path = file_path
+                # Yüklenen resim pages/ altında değildir; arayüz ve OCR aynı kopyayı kullanır
+                if not await asyncio.to_thread(
+                    self.storage.ensure_page_image, job_id, page_number, file_path
+                ):
+                    raise FileNotFoundError(f"Kaynak dosya bulunamadı: {file_path}")
+                page_image_path = final_image_path
 
             # 3. OCR Motorunu çağır
             processed_image_path, ocr_result, layout_data = await self.ocr_engine.process_page(
@@ -152,9 +156,7 @@ class ProcessPageUseCase:
             # 6. Sayfa Entity'sini güncelle
             # DB'de mutlak yol değil, frontend'in kullanabileceği relative URL yolu sakla
             # Frontend: ${BASE_URL}/${image_path} → http://localhost:8000/uploads/job/pages/page_001.png
-            relative_image_path = f"uploads/{job_id}/pages/page_{page_number:03d}.png"
-
-            page.mark_as_completed(relative_image_path, ocr_result, layout_data)
+            page.mark_as_completed(page.stored_image_path, ocr_result, layout_data)
             self.repository.save_page(page)
 
             await self._update_document_progress(job_id, {

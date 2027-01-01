@@ -1,6 +1,11 @@
 import json
+import os
 import shutil
+import uuid
 from pathlib import Path
+
+from PIL import Image
+
 from domain.interfaces import IFileStorage
 from infrastructure.exceptions import InfrastructureException
 
@@ -78,6 +83,33 @@ class LocalFileStorage(IFileStorage):
     def get_page_image_path(self, job_id: str, page_number: int) -> str:
         """Sayfa resminin kalıcı yolunu döner: uploads/{job_id}/pages/page_001.png"""
         return str(self.base_dir / job_id / "pages" / f"page_{page_number:03d}.png")
+
+    def ensure_page_image(self, job_id: str, page_number: int, source_path: str) -> bool:
+        """Kalıcı sayfa resmi yoksa yüklenen resim dosyasından oluşturur."""
+        target = Path(self.get_page_image_path(job_id, page_number))
+        if target.exists():
+            return True
+        source = Path(source_path)
+        if source.suffix.lower() == ".pdf" or not source.is_file():
+            return False
+
+        # Yarım yazılmış bir resim kalıcı yolda hiç görünmesin
+        partial = target.with_name(f"{target.stem}.{uuid.uuid4().hex}.tmp")
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with Image.open(source) as image:
+                if image.format == "PNG":
+                    shutil.copyfile(source, partial)
+                else:
+                    # EXIF yönü bilerek aktarılmaz: OCR kutuları dosyadaki ham
+                    # piksellere göredir, tarayıcı resmi döndürürse kayarlar.
+                    image.convert("RGB").save(partial, "PNG")
+            os.replace(partial, target)
+        except Exception as e:
+            raise InfrastructureException(f"Page image creation failed: {e}") from e
+        finally:
+            partial.unlink(missing_ok=True)
+        return True
 
     def get_page_ocr_path(self, job_id: str, page_number: int) -> str:
         """Sayfa OCR JSON dosyasının yolunu döner: uploads/{job_id}/pages/page_001_ocr.json"""

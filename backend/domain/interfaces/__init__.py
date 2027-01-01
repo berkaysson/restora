@@ -88,6 +88,15 @@ class IFileStorage(ABC):
         """Sayfa resminin kalıcı yolunu döner (örn. uploads/{job_id}/pages/page_001.png)."""
         pass
 
+    @abstractmethod
+    def ensure_page_image(self, job_id: str, page_number: int, source_path: str) -> bool:
+        """Kalıcı sayfa resmi yoksa yüklenen resim dosyasından oluşturur (bloklayıcı).
+
+        PDF sayfalarını oluşturmaz (bkz. IPageRasterizer). Sonuçta sayfa resmi
+        varsa True döner; kaynak resim okunamıyorsa hata fırlatır.
+        """
+        pass
+
 class IPageRasterizer(ABC):
     """Çok sayfalı belgelerden (PDF) sayfa resmi üretir."""
 

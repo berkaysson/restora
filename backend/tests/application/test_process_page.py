@@ -2,12 +2,16 @@ import asyncio
 import json
 from pathlib import Path
 
+import pytest
+from PIL import Image
+
 from application.use_cases.process_page import ProcessPageUseCase
 from domain.entities.document import Document
 from domain.entities.page import Page
 from domain.value_objects.document_status import DocumentStatus
 from infrastructure.pdf.pdfium_rasterizer import PdfiumRasterizer
 from tests.fakes import FakeLogger, FakeOCREngine
+from tests.samples import make_image, make_rotated_jpeg
 
 
 def _seed(repository, storage, filename: str, content: bytes, total_pages: int) -> Document:
@@ -46,9 +50,41 @@ def test_single_image_page_completes_document(
     assert page.ocr_result.text == "Merhaba dünya"
     assert saved.status == DocumentStatus.COMPLETED
     assert saved.processed_pages == 1
-    assert ocr_engine.calls == [document.file_path]
+    assert ocr_engine.calls == [storage.get_page_image_path(document.id, 1)]
     assert notifications.events() == ["page_started", "page_completed"]
     assert notifications.messages[-1][1]["status"] == "completed"
+
+
+@pytest.mark.parametrize(
+    "filename, content",
+    [("sayfa.png", make_image()), ("foto.jpg", make_rotated_jpeg())],
+)
+def test_image_upload_has_its_page_image_on_disk(
+    repository, storage, ocr_engine, notifications, filename, content
+):
+    document = _seed(repository, storage, filename, content, total_pages=1)
+
+    _run(repository, storage, ocr_engine, notifications, document, 1)
+
+    page = repository.get_by_id(document.id).pages[0]
+    # image_path is relative to the folder that holds uploads/
+    image_file = storage.base_dir.parent / page.image_path
+    assert image_file.is_file()
+    with Image.open(image_file) as image:
+        assert image.format == "PNG"
+        # Same pixels as the OCR boxes, and nothing that makes a browser turn them
+        assert image.size == (200, 300)
+        assert not image.getexif()
+    assert Path(document.file_path).read_bytes() == content
+
+
+def test_unreadable_image_fails_the_page(repository, storage, ocr_engine, notifications):
+    document = _seed(repository, storage, "sayfa.png", b"bozuk", total_pages=1)
+
+    _run(repository, storage, ocr_engine, notifications, document, 1)
+
+    assert repository.get_by_id(document.id).pages[0].status == DocumentStatus.FAILED
+    assert [p.name for p in (storage.base_dir / document.id / "pages").iterdir()] == []
 
 
 def test_ocr_json_is_written_with_stable_schema(

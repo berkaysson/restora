@@ -78,6 +78,22 @@ def test_image_path_is_set_when_page_image_exists(repository, storage, task_queu
     assert page.image_path == "uploads/job-1/pages/page_001.png"
 
 
+def test_missing_page_image_of_an_image_upload_is_created(
+    repository, storage, task_queue, png_bytes
+):
+    file_path = storage.save_file("job-1", "sayfa.png", png_bytes)
+    document = Document(id="job-1", filename="sayfa.png", total_pages=1, file_path=file_path)
+    document.pages = [Page(document_id="job-1", page_number=1)]
+    repository.save(document)
+    _write_ocr_json(storage, document.id, 1, "metin")
+
+    _execute(repository, storage, task_queue, document.id)
+
+    page = repository.get_by_id(document.id).pages[0]
+    assert (storage.base_dir.parent / page.image_path).read_bytes() == png_bytes
+    assert task_queue.enqueued == []
+
+
 def test_corrupt_json_is_reprocessed(repository, storage, task_queue, pdf_bytes):
     document = _seed(repository, storage, pdf_bytes, total_pages=1)
     with open(storage.get_page_ocr_path(document.id, 1), "w", encoding="utf-8") as f:

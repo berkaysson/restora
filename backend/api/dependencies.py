@@ -147,8 +147,10 @@ def get_list_documents_use_case(
 
 def get_get_document_use_case(
     repository: SqliteDocumentRepository = Depends(get_repository),
+    storage: LocalFileStorage = Depends(get_storage),
+    logger: WebSocketLogger = Depends(get_logger),
 ) -> GetDocumentUseCase:
-    return GetDocumentUseCase(repository)
+    return GetDocumentUseCase(repository, storage, logger=logger)
 
 
 def get_delete_document_use_case(
